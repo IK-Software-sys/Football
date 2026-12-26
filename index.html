@@ -2,2114 +2,846 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>Chess Variant Hub — 13 Modes &amp; 2v2 P2P</title>
-<script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>4-Player Chess — 2v2 Teams (Friends vs 2 AIs)</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style>
   :root {
-    --bg: #302E2B;
-    --bg-deep: #262421;
-    --panel: #272522;
-    --card: #383531;
-    --card-hover: #423F3A;
-    --border: #474440;
-    --text: #F0EFEA;
-    --muted: #A9A69E;
-    --accent: #81B64C;
-    --accent-hover: #95C85F;
-    --accent-dark: #5D8735;
-    --danger: #CA3431;
-    --warn: #F0C15C;
-    --blue: #4E8AC7;
-    --sq-light: #EBECD0;
-    --sq-dark: #739552;
-    --sq-last-light: #F5F682;
-    --sq-last-dark: #B9CA43;
-    --sq-select: rgba(255, 255, 0, 0.48);
-    --sq-check: radial-gradient(circle, rgba(255,0,0,0.85) 0%, rgba(231,0,0,0.5) 45%, rgba(169,0,0,0) 72%);
-    --sq-koth-l: #F2D77D;
-    --sq-koth-d: #B5A040;
-    --shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+    --bg: #3a9d5d;
+    --panel: rgba(20, 48, 30, 0.88);
+    --panel-border: rgba(255, 255, 255, 0.16);
+    --sq-light: #ffffff;
+    --sq-dark: #a6a6a6;
+    --board-border: #666666;
+    --text: #f3f7f4;
+    --muted: #b8d1c0;
+    --accent: #facc15;
+    --yellow: #f7e44c;
+    --blue: #4b8bff;
+    --green: #4ed94e;
+    --red: #ff5959;
   }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body {
-    margin: 0; padding: 0; min-height: 100%;
-    background: var(--bg); color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 12px;
     overflow-x: hidden;
   }
-  button, select, input { font-family: inherit; color: inherit; }
-  button { cursor: pointer; border: none; background: none; }
-  .hidden { display: none !important; }
 
-  .topbar {
-    position: sticky; top: 0; z-index: 40;
-    background: var(--bg-deep); border-bottom: 1px solid var(--border);
-    padding: 10px 16px; display: flex; align-items: center;
-    justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  header {
+    width: 100%;
+    max-width: 1120px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    padding: 10px 14px;
+    margin-bottom: 12px;
+    backdrop-filter: blur(6px);
   }
-  .brand { display: flex; align-items: center; gap: 9px; font-weight: 800; font-size: 1.08rem; }
-  .brand-icon {
-    width: 32px; height: 32px; border-radius: 8px;
-    background: linear-gradient(135deg, var(--sq-dark), var(--accent));
-    display: grid; place-items: center; font-size: 1.15rem; color: #fff;
-    box-shadow: 0 3px 10px rgba(129,182,76,0.35);
+  header h1 {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
-  .topbar-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-  .btn {
-    padding: 7px 13px; border-radius: 7px; font-size: 0.85rem; font-weight: 700;
-    background: var(--card); border: 1px solid var(--border); color: var(--text);
-    transition: background .15s, transform .08s, border-color .15s;
-    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
   }
-  .btn:hover { background: var(--card-hover); border-color: #5E5B55; }
-  .btn:active { transform: translateY(1px); }
-  .btn-primary { background: var(--accent); border-color: var(--accent-dark); color: #fff; box-shadow: 0 3px 0 var(--accent-dark); }
-  .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-dark); }
-  .btn-blue { background: var(--blue); border-color: #366494; color: #fff; box-shadow: 0 3px 0 #366494; }
-  .btn-blue:hover { background: #5E98D4; }
-  .btn-danger { background: var(--danger); border-color: #99221F; color: #fff; }
-  .btn-danger:hover { background: #DC4340; }
-  .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
-  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  select, button, input {
+    background: rgba(255,255,255,0.1);
+    color: var(--text);
+    border: 1px solid rgba(255,255,255,0.22);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 13px;
+    cursor: pointer;
+    outline: none;
+  }
+  select option { background: #1c3a27; color: #fff; }
+  button:hover { background: rgba(255,255,255,0.2); }
+  button.primary {
+    background: #eab308;
+    color: #14261a;
+    border-color: #facc15;
+    font-weight: 700;
+  }
+  button.primary:hover { background: #facc15; }
 
-  .hub-wrap { max-width: 1180px; margin: 0 auto; padding: 20px 16px 40px; }
-  .hero {
-    background: linear-gradient(135deg, #272522 0%, #343A2C 100%);
-    border: 1px solid var(--border); border-radius: 14px;
-    padding: 22px 24px; margin-bottom: 18px;
-    display: flex; align-items: center; justify-content: space-between;
-    gap: 16px; flex-wrap: wrap; box-shadow: var(--shadow);
-  }
-  .hero h1 { margin: 0 0 6px; font-size: 1.55rem; letter-spacing: -0.02em; }
-  .hero p { margin: 0; color: var(--muted); font-size: 0.94rem; max-width: 620px; line-height: 1.45; }
-  .hero-pills { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-  .pill {
-    font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
-    padding: 3px 9px; border-radius: 999px; background: rgba(129,182,76,0.16); color: #A6D974;
-    border: 1px solid rgba(129,182,76,0.38);
-  }
-  .pill-blue { background: rgba(78,138,199,0.18); color: #8AC2FA; border-color: rgba(78,138,199,0.42); }
-  .pill-warn { background: rgba(240,193,92,0.15); color: #F5CE75; border-color: rgba(240,193,92,0.42); }
-  .pill-red { background: rgba(202,52,49,0.18); color: #F28B88; border-color: rgba(202,52,49,0.45); }
-
-  .filter-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
-  .chip {
-    padding: 6px 14px; border-radius: 999px; font-size: 0.82rem; font-weight: 700;
-    background: var(--panel); border: 1px solid var(--border); color: var(--muted); transition: all .15s;
-  }
-  .chip:hover { color: var(--text); border-color: #666; }
-  .chip.active { background: var(--accent); border-color: var(--accent-dark); color: #fff; }
-
-  .variant-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: 13px; }
-  .variant-card {
-    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-    padding: 15px; display: flex; flex-direction: column; gap: 9px;
-    cursor: pointer; transition: transform .13s, border-color .15s, background .15s;
-  }
-  .variant-card:hover { transform: translateY(-2px); background: var(--card-hover); border-color: var(--accent); }
-  .variant-card.featured { background: linear-gradient(145deg, #333B2A, #2C3027); border-color: rgba(129,182,76,0.55); }
-  .vc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .vc-icon {
-    width: 40px; height: 40px; border-radius: 10px; background: var(--bg-deep);
-    display: grid; place-items: center; font-size: 1.4rem; border: 1px solid var(--border);
-  }
-  .vc-title { font-weight: 800; font-size: 1.02rem; margin: 0; }
-  .vc-desc { font-size: 0.82rem; color: var(--muted); line-height: 1.38; margin: 0; flex: 1; }
-  .vc-foot { display: flex; align-items: center; justify-content: space-between; font-size: 0.76rem; color: #C7D4B6; font-weight: 700; }
-
-  .modal-backdrop {
-    position: fixed; inset: 0; z-index: 100; background: rgba(0, 0, 0, 0.72);
-    backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 14px;
-  }
-  .modal {
-    width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto;
-    background: var(--bg-deep); border: 1px solid var(--border); border-radius: 14px;
-    padding: 20px; box-shadow: 0 22px 60px rgba(0,0,0,0.6);
-  }
-  .modal-head { display: flex; align-items: flex-start; gap: 13px; margin-bottom: 14px; }
-  .modal-icon {
-    width: 50px; height: 50px; flex-shrink: 0; border-radius: 12px;
-    background: var(--card); border: 1px solid var(--border); display: grid; place-items: center; font-size: 1.8rem;
-  }
-  .modal-title-wrap { flex: 1; }
-  .modal-title { margin: 0 0 5px; font-size: 1.25rem; font-weight: 800; }
-  .modal-close {
-    width: 32px; height: 32px; border-radius: 8px; background: var(--card);
-    color: var(--muted); font-size: 1.1rem; display: grid; place-items: center;
-  }
-  .modal-close:hover { background: var(--card-hover); color: #fff; }
-  .rules-box {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
-    padding: 12px 14px; margin-bottom: 14px; font-size: 0.87rem; line-height: 1.48; color: #DFDDD6;
-  }
-  .rules-box ul { margin: 7px 0 0 18px; padding: 0; }
-  .rules-box li { margin-bottom: 4px; }
-  .setup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
-  @media (max-width: 480px) { .setup-grid { grid-template-columns: 1fr; } }
-  .field label {
-    display: block; font-size: 0.74rem; font-weight: 700; color: var(--muted);
-    text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 5px;
-  }
-  .field select, .field input {
-    width: 100%; padding: 8px 10px; border-radius: 8px;
-    background: var(--card); border: 1px solid var(--border); font-size: 0.88rem; outline: none;
-  }
-  .field select:focus, .field input:focus { border-color: var(--accent); }
-  .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 8px; }
-  .modal-actions .full { grid-column: 1 / -1; }
-  .code-display {
-    background: #1B1A18; border: 1px dashed var(--accent); border-radius: 10px;
-    padding: 12px; text-align: center; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 1.45rem; font-weight: 800; letter-spacing: 0.14em; color: #B4E57D; margin: 10px 0; user-select: all;
-  }
-  .status-line {
-    font-size: 0.84rem; padding: 8px 11px; border-radius: 8px; background: var(--panel);
-    border: 1px solid var(--border); color: var(--muted); display: flex; align-items: center; gap: 8px; margin: 8px 0;
-  }
-  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--warn); flex-shrink: 0; }
-  .dot.ok { background: var(--accent); }
-  .dot.err { background: var(--danger); }
-  .dot.pulse { animation: pulse 1.2s infinite; }
-  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
-
-  .game-wrap { max-width: 1320px; margin: 0 auto; padding: 12px 12px 30px; }
-  .game-banner {
-    background: var(--bg-deep); border: 1px solid var(--border); border-radius: 10px;
-    padding: 8px 14px; margin-bottom: 12px; display: flex; align-items: center;
-    justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 0.88rem;
-  }
-  .banner-status { display: flex; align-items: center; gap: 8px; font-weight: 700; flex-wrap: wrap; }
-  .duck-banner {
-    background: #4E3E14; border: 1px solid #C89F2E; color: #FFE58A;
-    padding: 6px 12px; border-radius: 8px; font-weight: 700; font-size: 0.84rem; margin-bottom: 10px; text-align: center;
-  }
-  .game-layout { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 16px; align-items: start; }
-  .game-layout.mode-2v2 { grid-template-columns: minmax(0, 1fr); }
-  @media (max-width: 900px) { .game-layout { grid-template-columns: minmax(0, 1fr); } }
-  .boards-area { display: flex; justify-content: center; align-items: flex-start; gap: 18px; flex-wrap: wrap; }
-  .board-column { display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 560px; }
-  .mode-2v2 .board-column { max-width: 470px; flex: 1 1 340px; }
-  .board-header {
-    width: 100%; display: flex; align-items: center; justify-content: space-between;
-    background: var(--bg-deep); border: 1px solid var(--border); border-bottom: none;
-    border-radius: 9px 9px 0 0; padding: 6px 11px; font-size: 0.82rem; font-weight: 700;
-  }
-  .player-strip { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 4px; font-size: 0.83rem; font-weight: 700; }
-  .player-name { display: flex; align-items: center; gap: 6px; }
-  .check-badge { background: var(--danger); color: #fff; padding: 1px 7px; border-radius: 999px; font-size: 0.72rem; font-weight: 800; }
-  .turn-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--border); }
-  .turn-dot.active { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
-
-  .reserve-tray {
-    width: 100%; min-height: 40px; background: var(--bg-deep); border: 1px solid var(--border);
-    border-radius: 8px; padding: 4px 6px; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin: 3px 0;
-  }
-  .reserve-label { font-size: 0.7rem; color: var(--muted); font-weight: 700; margin-right: 4px; text-transform: uppercase; }
-  .reserve-btn {
-    position: relative; width: 34px; height: 34px; border-radius: 6px;
-    background: var(--card); border: 1px solid var(--border); display: grid; place-items: center; padding: 2px;
-  }
-  .reserve-btn:hover:not(:disabled) { border-color: var(--accent); background: var(--card-hover); }
-  .reserve-btn.selected { border: 2px solid var(--warn); background: rgba(240,193,92,0.22); }
-  .reserve-btn svg { width: 26px; height: 26px; }
-  .reserve-count {
-    position: absolute; right: -4px; bottom: -4px; min-width: 16px; height: 16px; border-radius: 999px;
-    background: var(--accent); color: #fff; font-size: 0.65rem; font-weight: 800; display: grid; place-items: center; padding: 0 3px;
+  .main {
+    width: 100%;
+    max-width: 1120px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    justify-content: center;
+    align-items: flex-start;
   }
 
-  .board-frame {
-    position: relative; width: 100%; aspect-ratio: 1 / 1; border-radius: 4px; overflow: hidden;
-    box-shadow: var(--shadow); border: 2px solid #1E1C1A; user-select: none; touch-action: manipulation;
+  /* Board Wrapper */
+  .board-wrap {
+    position: relative;
+    padding: 6px;
+    background: transparent;
+    user-select: none;
   }
-  .board-grid { display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); width: 100%; height: 100%; }
-  .sq { position: relative; width: 100%; height: 100%; display: grid; place-items: center; cursor: pointer; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(14, var(--sq, 42px));
+    grid-template-rows: repeat(14, var(--sq, 42px));
+    position: relative;
+  }
+
+  @media (max-width: 680px) {
+    :root { --sq: 6.4vw; }
+    header h1 { font-size: 14px; }
+  }
+
+  .sq {
+    width: var(--sq, 42px);
+    height: var(--sq, 42px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  .sq.void {
+    background: transparent;
+    pointer-events: none;
+  }
   .sq.light { background: var(--sq-light); }
-  .sq.dark { background: var(--sq-dark); }
-  .sq.koth.light { background: var(--sq-koth-l); box-shadow: inset 0 0 0 2px rgba(212,160,23,0.7); }
-  .sq.koth.dark { background: var(--sq-koth-d); box-shadow: inset 0 0 0 2px rgba(245,206,117,0.7); }
-  .sq.last.light { background: var(--sq-last-light); }
-  .sq.last.dark { background: var(--sq-last-dark); }
-  .sq.selected::after { content: ""; position: absolute; inset: 0; background: var(--sq-select); pointer-events: none; }
-  .sq.in-check::before { content: ""; position: absolute; inset: 0; background: var(--sq-check); pointer-events: none; z-index: 1; }
-  .sq.fog { background: #1E201D !important; cursor: default; }
-  .sq.fog::after {
-    content: ""; position: absolute; inset: 0; pointer-events: none;
-    background: repeating-linear-gradient(45deg, rgba(255,255,255,0.015), rgba(255,255,255,0.015) 6px, transparent 6px, transparent 12px);
+  .sq.dark  { background: var(--sq-dark); }
+
+  /* 12-sided dark grey border matching screenshot */
+  .sq.bt { border-top: 4px solid var(--board-border); }
+  .sq.bb { border-bottom: 4px solid var(--board-border); }
+  .sq.bl { border-left: 4px solid var(--board-border); }
+  .sq.br { border-right: 4px solid var(--board-border); }
+
+  .sq.selected {
+    box-shadow: inset 0 0 0 3px #f59e0b;
+    background: #fef08a !important;
   }
-  .sq.explode { animation: boom .45s ease-out; }
-  @keyframes boom { 0% { box-shadow: inset 0 0 0 40px rgba(255,120,20,0.9); } 100% { box-shadow: inset 0 0 0 0 rgba(255,120,20,0); } }
-  .coord-rank, .coord-file { position: absolute; font-size: clamp(9px, 1.8vw, 11px); font-weight: 800; pointer-events: none; z-index: 2; opacity: 0.9; line-height: 1; }
-  .coord-rank { top: 3px; left: 3px; }
-  .coord-file { bottom: 2px; right: 3px; }
-  .sq.light .coord-rank, .sq.light .coord-file { color: var(--sq-dark); }
-  .sq.dark .coord-rank, .sq.dark .coord-file { color: var(--sq-light); }
-  .sq.koth.light .coord-rank, .sq.koth.light .coord-file { color: #7C661A; }
-  .sq.koth.dark .coord-rank, .sq.koth.dark .coord-file { color: #FFF3C4; }
-  .piece-wrap { width: 88%; height: 88%; display: grid; place-items: center; position: relative; z-index: 3; pointer-events: none; transition: opacity .2s ease; }
-  .piece-wrap svg { width: 100%; height: 100%; filter: drop-shadow(0 1px 1.2px rgba(0,0,0,0.35)); }
-  .blindfold-hide .piece-wrap { opacity: 0; }
-  .hint-dot { position: absolute; width: 30%; height: 30%; border-radius: 50%; background: rgba(0,0,0,0.22); z-index: 4; pointer-events: none; }
-  .hint-ring { position: absolute; inset: 7%; border-radius: 50%; border: clamp(3px, 0.8vw, 6px) solid rgba(0,0,0,0.22); z-index: 4; pointer-events: none; }
-  .hint-drop { position: absolute; width: 34%; height: 34%; border-radius: 5px; background: rgba(240,193,92,0.72); z-index: 4; pointer-events: none; }
-  .fog-veil {
-    position: absolute; inset: 0; z-index: 10; background: rgba(22,22,20,0.96);
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 20px;
+  .sq.last-from, .sq.last-to {
+    background: rgba(250, 204, 21, 0.45) !important;
+  }
+  .sq.in-check {
+    background: radial-gradient(circle, #ff3b3b 25%, rgba(255,59,59,0.25) 75%) !important;
   }
 
-  .side-panel { background: var(--bg-deep); border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
-  .panel-title { font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
-  .move-list { max-height: 300px; overflow-y: auto; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; font-size: 0.83rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-  .move-row { display: grid; grid-template-columns: 32px 1fr 1fr; padding: 3px 4px; border-radius: 4px; }
-  .move-row:nth-child(even) { background: rgba(255,255,255,0.03); }
-  .move-num { color: var(--muted); }
-  .history-2v2 { width: 100%; max-width: 960px; margin: 12px auto 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  @media (max-width: 720px) { .history-2v2 { grid-template-columns: 1fr; } }
-
-  .promo-grid { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
-  .promo-btn { width: 66px; height: 66px; border-radius: 10px; background: var(--card); border: 2px solid var(--border); display: grid; place-items: center; padding: 6px; }
-  .promo-btn:hover { border-color: var(--accent); background: var(--card-hover); }
-  .promo-btn svg { width: 100%; height: 100%; }
-
-  #toast {
-    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%) translateY(20px);
-    background: #1B1A18; border: 1px solid var(--accent); color: var(--text);
-    padding: 9px 16px; border-radius: 999px; font-size: 0.84rem; font-weight: 700;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.55); opacity: 0; pointer-events: none;
-    transition: opacity .2s, transform .2s; z-index: 200; max-width: 92vw; text-align: center;
+  .move-dot {
+    width: 30%;
+    height: 30%;
+    border-radius: 50%;
+    background: rgba(20, 40, 25, 0.35);
+    pointer-events: none;
   }
-  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .capture-ring {
+    position: absolute;
+    inset: 4%;
+    border-radius: 50%;
+    border: 4px solid rgba(220, 38, 38, 0.65);
+    pointer-events: none;
+  }
+
+  .piece {
+    width: 88%;
+    height: 88%;
+    pointer-events: none;
+    filter: drop-shadow(0 1px 1px rgba(0,0,0,0.25));
+  }
+
+  /* Corner Player Cards inside the 3x3 cutouts */
+  .corner-card {
+    position: absolute;
+    width: calc(var(--sq, 42px) * 2.85);
+    height: calc(var(--sq, 42px) * 2.85);
+    background: var(--panel);
+    border: 2px solid rgba(255,255,255,0.18);
+    border-radius: 10px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    pointer-events: auto;
+    transition: border-color 0.2s, box-shadow 0.2s, opacity 0.2s;
+  }
+  .corner-card.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 14px rgba(250, 204, 21, 0.55);
+  }
+  .corner-card.eliminated { opacity: 0.4; }
+  .corner-tl { top: 6px; left: 6px; }
+  .corner-tr { top: 6px; right: 6px; }
+  .corner-bl { bottom: 6px; left: 6px; }
+  .corner-br { bottom: 6px; right: 6px; }
+
+  .p-name {
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 1px solid #111;
+    flex-shrink: 0;
+  }
+  .p-team {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .p-clock {
+    font-family: ui-monospace, SFMono-Regular, monospace;
+    font-size: 15px;
+    font-weight: 700;
+    background: rgba(0,0,0,0.35);
+    padding: 3px 6px;
+    border-radius: 6px;
+    text-align: center;
+  }
+
+  /* Side Panel */
+  aside {
+    width: 260px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    padding: 12px;
+  }
+  .card h2 {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .status-box {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .p2p-row {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .p2p-row input {
+    flex: 1;
+    min-width: 0;
+    cursor: text;
+  }
+  .log {
+    max-height: 220px;
+    overflow-y: auto;
+    font-family: ui-monospace, monospace;
+    font-size: 12px;
+    color: #d9eadf;
+    line-height: 1.5;
+  }
+  .log div { padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
 </style>
 </head>
 <body>
 
-<header class="topbar">
-  <div class="brand" style="cursor:pointer;" onclick="UI.goHub()">
-    <div class="brand-icon">♞</div>
-    <span>Chess Variant Hub</span>
-  </div>
-  <div class="topbar-actions">
-    <span id="net-pill" class="pill pill-blue hidden">P2P</span>
-    <button class="btn btn-sm" id="btn-mute" onclick="SFX.toggleMute()">🔊 Sound</button>
-    <button class="btn btn-sm btn-blue" onclick="UI.openJoinModal()">🔗 Join Room</button>
-    <button class="btn btn-sm hidden" id="btn-hub" onclick="UI.goHub()">← Hub</button>
+<header>
+  <h1>♟ 4-Player Chess · 2v2 Teams (Friends vs 2 AIs)</h1>
+  <div class="controls">
+    <select id="presetSelect" title="Mode Preset">
+      <option value="friends_vs_ai" selected>Yellow + Green (Friends) vs Blue + Red (2 AIs)</option>
+      <option value="all_human">4 Humans (Local Pass & Play)</option>
+      <option value="solo_plus_ai">Yellow (You) + Green AI vs Blue + Red AIs</option>
+    </select>
+    <select id="aiLevel" title="AI Difficulty">
+      <option value="1">AI: 400 (Beginner)</option>
+      <option value="2">AI: 800 (Casual)</option>
+      <option value="3" selected>AI: 1200 (Club)</option>
+      <option value="4">AI: 1600 (Strong)</option>
+      <option value="5">AI: 2000+ (Master)</option>
+    </select>
+    <select id="timeSelect" title="Clock">
+      <option value="0" selected>Unlimited</option>
+      <option value="180">3 min</option>
+      <option value="300">5 min</option>
+      <option value="600">10 min</option>
+    </select>
+    <button id="soundBtn">🔊 SFX</button>
+    <button id="newGameBtn" class="primary">New Game</button>
   </div>
 </header>
 
-<main id="hub-screen" class="hub-wrap">
-  <section class="hero">
-    <div>
-      <h1>13 Chess Variants. One Hub.</h1>
-      <p>Play locally, challenge 5 tuned AI tiers up to Grandmaster, team up in <strong>2v2 Dual-Board vs AI</strong>, or invite friends on PC &amp; mobile via instant <strong>PeerJS room codes</strong>.</p>
-      <div class="hero-pills">
-        <span class="pill">13 Game Modes</span>
-        <span class="pill pill-blue">PeerJS P2P Ready</span>
-        <span class="pill pill-warn">5 AI Tiers</span>
-        <span class="pill pill-red">2v2 Dual-Board Co-op</span>
-      </div>
-    </div>
-    <div style="display:flex; gap:8px; flex-wrap:wrap;">
-      <button class="btn btn-primary" onclick="UI.openRules('2v2')">🤝 Play 2v2 vs AI</button>
-      <button class="btn" onclick="UI.openRules('standard')">♟ Quick Standard</button>
-    </div>
-  </section>
-  <div class="filter-bar" id="filter-bar"></div>
-  <section class="variant-grid" id="variant-grid"></section>
-</main>
+<div class="main">
+  <div class="board-wrap">
+    <div id="grid" class="grid"></div>
 
-<main id="game-screen" class="game-wrap hidden">
-  <div class="game-banner">
-    <div class="banner-status">
-      <span id="game-variant-icon" style="font-size:1.2rem;">♟</span>
-      <span id="game-variant-title">Standard Chess</span>
-      <span id="game-mode-badge" class="pill">Local</span>
-      <span id="game-turn-text" style="color:#E7F5D8;">White to move</span>
+    <!-- Corner Player Cards placed inside the 3x3 cutouts -->
+    <div id="card-blue" class="corner-card corner-tl">
+      <div>
+        <div class="p-name"><span class="dot" style="background:var(--blue)"></span>Blue (AI 1)</div>
+        <div class="p-team">Team B+R</div>
+      </div>
+      <div class="p-clock" id="clock-blue">∞</div>
     </div>
-    <div style="display:flex; gap:6px; flex-wrap:wrap;">
-      <button class="btn btn-sm hidden" id="btn-peek" onclick="UI.peekBlindfold()">👁 Peek (1.5s)</button>
-      <button class="btn btn-sm" onclick="UI.flipBoards()">⇅ Flip</button>
-      <button class="btn btn-sm" id="btn-undo" onclick="Game.undo()">↶ Undo</button>
-      <button class="btn btn-sm" onclick="UI.openRules(Game.mode)">? Rules</button>
-      <button class="btn btn-sm btn-primary" id="btn-rematch" onclick="Game.requestRematch()">↻ New</button>
-      <button class="btn btn-sm btn-danger" id="btn-resign" onclick="Game.resign()">⚑ Resign</button>
+
+    <div id="card-green" class="corner-card corner-tr">
+      <div>
+        <div class="p-name"><span class="dot" style="background:var(--green)"></span>Green (Friend)</div>
+        <div class="p-team">Team Y+G</div>
+      </div>
+      <div class="p-clock" id="clock-green">∞</div>
+    </div>
+
+    <div id="card-yellow" class="corner-card corner-bl">
+      <div>
+        <div class="p-name"><span class="dot" style="background:var(--yellow)"></span>Yellow (You)</div>
+        <div class="p-team">Team Y+G</div>
+      </div>
+      <div class="p-clock" id="clock-yellow">∞</div>
+    </div>
+
+    <div id="card-red" class="corner-card corner-br">
+      <div>
+        <div class="p-name"><span class="dot" style="background:var(--red)"></span>Red (AI 2)</div>
+        <div class="p-team">Team B+R</div>
+      </div>
+      <div class="p-clock" id="clock-red">∞</div>
     </div>
   </div>
 
-  <div id="duck-banner" class="duck-banner hidden">🦆 Place the Duck on a different empty square to finish your turn!</div>
+  <aside>
+    <div class="card">
+      <h2>Game Status</h2>
+      <div id="statusBox" class="status-box">Yellow's turn (Friends Team)</div>
+    </div>
 
-  <div id="game-layout" class="game-layout">
-    <div class="boards-area" id="boards-area"></div>
-    <aside class="side-panel" id="side-panel-1v1">
-      <div class="panel-title">Move History</div>
-      <div class="move-list" id="move-list-0"></div>
-      <div class="panel-title">Variant Rules</div>
-      <div id="side-rules-text" style="font-size:0.8rem; color:var(--muted); line-height:1.42;"></div>
-      <div id="net-panel-info" class="hidden" style="border-top:1px solid var(--border); padding-top:8px; font-size:0.78rem; color:var(--muted);"></div>
-    </aside>
-  </div>
+    <div class="card">
+      <h2>Online P2P (PeerJS)</h2>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">
+        Host creates a room code for your Green teammate to join remotely:
+      </div>
+      <div class="p2p-row">
+        <button id="hostBtn" style="flex:1">Host Room</button>
+      </div>
+      <div class="p2p-row">
+        <input id="joinCode" placeholder="Room code..." />
+        <button id="joinBtn">Join</button>
+      </div>
+      <div id="p2pStatus" style="font-size:11px;color:var(--accent);margin-top:6px;">Offline (Local / AI)</div>
+    </div>
 
-  <div class="history-2v2 hidden" id="history-2v2">
-    <div class="side-panel">
-      <div class="panel-title">Board A Moves (Team White vs AI Black)</div>
-      <div class="move-list" id="move-list-2a"></div>
+    <div class="card">
+      <h2>Move History</h2>
+      <div id="moveLog" class="log"></div>
     </div>
-    <div class="side-panel">
-      <div class="panel-title">Board B Moves (Team Black vs AI White)</div>
-      <div class="move-list" id="move-list-2b"></div>
-    </div>
-  </div>
-</main>
-
-<div id="rules-modal" class="modal-backdrop hidden" onclick="if(event.target===this)UI.closeModal('rules-modal')">
-  <div class="modal">
-    <div class="modal-head">
-      <div class="modal-icon" id="rm-icon">♟</div>
-      <div class="modal-title-wrap">
-        <h2 class="modal-title" id="rm-title">Standard Chess</h2>
-        <span class="pill" id="rm-badge">Classic</span>
-      </div>
-      <button class="modal-close" onclick="UI.closeModal('rules-modal')">✕</button>
-    </div>
-    <div class="rules-box" id="rm-body"></div>
-    <div class="setup-grid">
-      <div class="field">
-        <label for="setup-ai">AI Difficulty</label>
-        <select id="setup-ai">
-          <option value="0">1. Beginner (Relaxed)</option>
-          <option value="1">2. Casual (Greedy)</option>
-          <option value="2" selected>3. Club (2-ply Tactical)</option>
-          <option value="3">4. Master (Alpha-Beta + Q)</option>
-          <option value="4">5. Grandmaster (3-ply Deep)</option>
-        </select>
-      </div>
-      <div class="field" id="setup-side-wrap">
-        <label for="setup-side">Your Side</label>
-        <select id="setup-side">
-          <option value="w">White (First)</option>
-          <option value="b">Black (Second)</option>
-          <option value="r">Random</option>
-        </select>
-      </div>
-      <div class="field hidden" id="setup-2v2-wrap">
-        <label for="setup-2v2-role">2v2 Team Setup</label>
-        <select id="setup-2v2-role">
-          <option value="both">Pass &amp; Play (You control both boards)</option>
-          <option value="partner-ai">Solo + AI Partner (Board A) vs 2 AIs</option>
-        </select>
-      </div>
-    </div>
-    <div class="modal-actions">
-      <button class="btn btn-primary" onclick="UI.startFromModal('ai')">🤖 Play vs AI</button>
-      <button class="btn" id="btn-start-local" onclick="UI.startFromModal('local')">👥 Local Pass &amp; Play</button>
-      <button class="btn btn-blue full" onclick="UI.hostFromModal()">📡 Host Online P2P Room</button>
-      <button class="btn full" onclick="UI.closeModal('rules-modal'); UI.openJoinModal()">🔗 Join Friend's Room Code</button>
-    </div>
-  </div>
+  </aside>
 </div>
-
-<div id="p2p-modal" class="modal-backdrop hidden" onclick="if(event.target===this && !Net.waitingForInit)UI.closeModal('p2p-modal')">
-  <div class="modal">
-    <div class="modal-head">
-      <div class="modal-icon">📡</div>
-      <div class="modal-title-wrap">
-        <h2 class="modal-title" id="p2p-title">Online P2P Room</h2>
-        <span class="pill pill-blue" id="p2p-badge">PeerJS 1.5.5</span>
-      </div>
-      <button class="modal-close" onclick="UI.cancelP2PModal()">✕</button>
-    </div>
-
-    <div id="p2p-host-view" class="hidden">
-      <div style="font-size:0.86rem; color:var(--muted);">Share this room code or link with your friend (PC or mobile):</div>
-      <div class="code-display" id="p2p-code-box">------</div>
-      <div style="display:flex; gap:8px; margin-bottom:10px;">
-        <button class="btn btn-primary" style="flex:1;" onclick="Net.copyCode()">Copy Code</button>
-        <button class="btn btn-blue" style="flex:1;" onclick="Net.copyLink()">Copy Invite Link</button>
-      </div>
-      <div class="status-line" id="p2p-host-status"><span class="dot pulse"></span><span>Creating room…</span></div>
-    </div>
-
-    <div id="p2p-join-view" class="hidden">
-      <div class="field" style="margin-bottom:10px;">
-        <label for="p2p-join-input">Enter 6-Character Room Code</label>
-        <input id="p2p-join-input" type="text" maxlength="12" placeholder="e.g. AB12CD" style="text-transform:uppercase; letter-spacing:0.12em; font-weight:800; font-size:1.05rem;" />
-      </div>
-      <button class="btn btn-blue" style="width:100%;" id="btn-do-join" onclick="Net.joinFromInput()">Connect &amp; Join</button>
-      <div class="status-line" id="p2p-join-status" style="margin-top:10px;"><span class="dot"></span><span>Waiting for room code…</span></div>
-    </div>
-  </div>
-</div>
-
-<div id="promo-modal" class="modal-backdrop hidden">
-  <div class="modal" style="max-width:390px; text-align:center;">
-    <h2 style="margin:0 0 6px;">Choose Promotion</h2>
-    <div style="font-size:0.84rem; color:var(--muted);">Select the piece your pawn promotes into:</div>
-    <div class="promo-grid" id="promo-grid"></div>
-  </div>
-</div>
-
-<div id="gameover-modal" class="modal-backdrop hidden" onclick="if(event.target===this)UI.closeModal('gameover-modal')">
-  <div class="modal" style="max-width:400px; text-align:center;">
-    <div style="font-size:2.8rem; margin-bottom:6px;" id="go-icon">🏆</div>
-    <h2 style="margin:0 0 6px;" id="go-title">Game Over</h2>
-    <p style="margin:0 0 16px; color:var(--muted); font-size:0.94rem;" id="go-reason"></p>
-    <div class="modal-actions">
-      <button class="btn btn-primary" onclick="UI.closeModal('gameover-modal'); Game.requestRematch()">↻ Rematch</button>
-      <button class="btn" onclick="UI.closeModal('gameover-modal')">Inspect Board</button>
-      <button class="btn full" onclick="UI.closeModal('gameover-modal'); UI.goHub()">← Back to Variant Hub</button>
-    </div>
-  </div>
-</div>
-
-<div id="toast"></div>
 
 <script>
 (() => {
-'use strict';
+  // ===== CONSTANTS & TEAMS =====
+  // Turn order clockwise matching screenshot: Yellow (bottom) -> Blue (left) -> Green (top) -> Red (right)
+  const ORDER = ['yellow', 'blue', 'green', 'red'];
+  const TEAM = { yellow: 'YG', green: 'YG', blue: 'BR', red: 'BR' };
+  const COLOR_HEX = {
+    yellow: '#f7e44c',
+    blue:   '#4b8bff',
+    green:  '#4ed94e',
+    red:    '#ff5959'
+  };
+  const PIECE_VAL = { P: 1, N: 3, B: 3, R: 5, Q: 9, K: 100 };
 
-const FILES = 'abcdefgh';
-const PEER_PREFIX = 'cvh26-';
-const AI_NAMES = ['Beginner', 'Casual', 'Club', 'Master', 'Grandmaster'];
-const PIECE_VAL = { p: 100, n: 320, b: 335, r: 500, q: 900, k: 20000 };
-const DROP_VAL  = { p: 90,  n: 270, b: 280, r: 420, q: 740 };
-const PROMO_STD = ['q', 'r', 'b', 'n'];
-const PROMO_GIVE = ['q', 'r', 'b', 'n', 'k'];
+  // Crisp Staunton-style SVG paths (45x45 viewBox)
+  const SVG_PATHS = {
+    P: `<path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" stroke="#181818" stroke-width="1.8" stroke-linejoin="round"/>`,
+    R: `<g stroke="#181818" stroke-width="1.8" stroke-linejoin="round"><path d="M9 39h27v-3H9v3zM12 36v-4h21v4H12zM11 14V9h4v2h5V9h5v2h5V9h4v5"/><path d="M34 14l-3 3H14l-3-3"/><path d="M31 17v12.5H14V17"/><path d="M31 29.5l1.5 2.5h-20l1.5-2.5"/><path d="M11 14h23" fill="none"/></g>`,
+    N: `<g stroke="#181818" stroke-width="1.8" stroke-linejoin="round"><path d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21"/><path d="M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.042-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4.003 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-.994-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-1.992 2.5-3c1 0 1 3 1 3"/><circle cx="9.5" cy="25.5" r="0.8" fill="#181818"/><circle cx="15" cy="15.5" r="0.8" fill="#181818"/></g>`,
+    B: `<g stroke="#181818" stroke-width="1.8" stroke-linejoin="round"><path d="M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.354.49-2.323.47-3-.5 1.354-1.94 3-2 3-2z"/><path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z"/><circle cx="22.5" cy="8" r="2.5"/><path d="M17.5 26h10M15 30h15M22.5 15.5v5M20 18h5" fill="none"/></g>`,
+    Q: `<g stroke="#181818" stroke-width="1.8" stroke-linejoin="round"><circle cx="6" cy="12" r="2"/><circle cx="14" cy="9" r="2"/><circle cx="22.5" cy="8" r="2"/><circle cx="31" cy="9" r="2"/><circle cx="39" cy="12" r="2"/><path d="M9 26c8.5-1.5 21-1.5 27 0l2-12-7 11V11l-5.5 13.5-3-15-3 15-5.5-14V25L7 14l2 12z"/><path d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z"/><path d="M11.5 30c3.5-1 18.5-1 22 0M12 33.5c6-1 15-1 21 0" fill="none"/></g>`,
+    K: `<g stroke="#181818" stroke-width="1.8" stroke-linejoin="round"><path d="M22.5 11.63V6M20 8h5" fill="none"/><path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5"/><path d="M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z"/><path d="M11.5 30c5.5-3 15.5-3 21 0M11.5 33.5c5.5-3 15.5-3 21 0M11.5 37c5.5-3 15.5-3 21 0" fill="none"/></g>`
+  };
 
-const VARIANTS = [
-  {
-    id: '2v2', name: '2v2 Team vs AI', icon: '🤝', badge: '2v2 Co-op', badgeCls: 'pill-red', cat: 'team', featured: true,
-    desc: 'Dual-board Bughouse! Captures feed your partner’s reserve tray against 2 coordinated bots.',
-    rules: [
-      'Two boards run side-by-side: Board A (Team White vs AI Black) and Board B (Team Black vs AI White).',
-      'Every piece you capture flips color and enters your teammate’s reserve tray on the other board.',
-      'On your turn make a normal move OR drop a reserve piece onto any empty square (no pawns on ranks 1 or 8).',
-      'Checkmate on either board wins immediately for that team. In P2P, Host plays Board A White & Guest plays Board B Black.'
-    ]
-  },
-  {
-    id: 'standard', name: 'Standard Chess', icon: '♟', badge: 'Classic', badgeCls: '', cat: 'classic',
-    desc: 'Classic FIDE chess with castling, en passant, promotions, and 5 AI tiers.',
-    rules: [
-      'Standard 8×8 rules including castling, en passant, and pawn promotion.',
-      'Checkmate the opponent king to win. Stalemate or 50-move rule ends in a draw.'
-    ]
-  },
-  {
-    id: 'koth', name: 'King of the Hill', icon: '⛰️', badge: 'Variant', badgeCls: 'pill-warn', cat: 'tactical',
-    desc: 'Bring your King safely to one of the four glowing center squares to win.',
-    rules: [
-      'All standard chess rules apply.',
-      'Win by checkmating your opponent OR legally moving your King onto d4, e4, d5, or e5.'
-    ]
-  },
-  {
-    id: 'threecheck', name: 'Three-Check', icon: '⚡', badge: 'Variant', badgeCls: 'pill-warn', cat: 'tactical',
-    desc: 'Give three checks before your opponent does — or win by checkmate.',
-    rules: [
-      'Standard chess rules apply, with live check counters above each board.',
-      'The first player to deliver 3 legal checks wins immediately (checkmate still wins too).'
-    ]
-  },
-  {
-    id: 'chess960', name: 'Chess960', icon: '🎲', badge: 'Fischer Random', badgeCls: 'pill-blue', cat: 'classic',
-    desc: 'Randomized back rank across 960 legal setups with accurate 960 castling.',
-    rules: [
-      'Back-rank pieces are randomized identically for both sides: opposite-colored bishops and King between the two Rooks.',
-      'Castling lands King on g1/c1 (or g8/c8) and Rook on f1/d1 (or f8/d8). Click the Rook or target square to castle.'
-    ]
-  },
-  {
-    id: 'atomic', name: 'Atomic', icon: '💥', badge: 'Chaotic', badgeCls: 'pill-red', cat: 'chaotic',
-    desc: 'Every capture explodes adjacent non-pawn pieces! Adjacent kings are immune.',
-    rules: [
-      'Any capture (including en passant) detonates the capturing piece, captured piece, and all non-pawn pieces in the 3×3 blast.',
-      'Pawns are immune to splash explosions (they only die if directly capturing or captured).',
-      'Self-destructing your own king is illegal. Because capturing an adjacent king destroys both, kings may touch and ignore check while adjacent.'
-    ]
-  },
-  {
-    id: 'horde', name: 'Horde', icon: '🪖', badge: 'Asymmetric', badgeCls: 'pill-warn', cat: 'chaotic',
-    desc: '36 White pawns with no King assault Black’s standard 16-piece army.',
-    rules: [
-      'White starts with 36 pawns (ranks 1–4 full plus b5, c5, f5, g5) and no King.',
-      'White pawns on rank 1 or 2 may double-step forward (no en passant on rank-1 jumps).',
-      'White wins by checkmating Black’s King; Black wins by capturing every White piece (including promoted pieces).'
-    ]
-  },
-  {
-    id: 'fog', name: 'Fog of War', icon: '🌫️', badge: 'Hidden Info', badgeCls: 'pill-blue', cat: 'tactical',
-    desc: 'Dark chess — see only your pieces and the squares they can legally reach.',
-    rules: [
-      'Hidden squares show fog. You only see your own pieces and their legal destination squares.',
-      'There are no check or checkmate alerts — win by literally capturing the enemy King.'
-    ]
-  },
-  {
-    id: 'crazyhouse', name: 'Crazyhouse', icon: '♻️', badge: 'Drop Chess', badgeCls: 'pill-warn', cat: 'tactical',
-    desc: 'Captured opponent pieces flip sides and can be dropped right back onto the board.',
-    rules: [
-      'When you capture a piece, it joins your reserve pocket in your color (promoted pieces revert to pawns).',
-      'On your turn, either move a piece OR drop a pocket piece onto any empty square (no pawns on ranks 1 or 8).'
-    ]
-  },
-  {
-    id: 'giveaway', name: 'Giveaway (Antichess)', icon: '🎁', badge: 'Reverse Goal', badgeCls: 'pill-red', cat: 'chaotic',
-    desc: 'Captures are mandatory! Lose all your pieces or get stuck to win.',
-    rules: [
-      'If any capture is available (including en passant), you MUST capture.',
-      'No castling and no check — Kings can be captured, and pawns may also promote to a King.',
-      'First player to lose every piece OR have zero legal moves wins.'
-    ]
-  },
-  {
-    id: 'duck', name: 'Duck Chess', icon: '🦆', badge: 'Chaotic', badgeCls: 'pill-warn', cat: 'chaotic',
-    desc: 'Move a piece, then place a shared blocking Duck on any empty square.',
-    rules: [
-      'Each turn has 2 steps: make a chess move, then move the Duck to a different empty square.',
-      'Nothing can capture, land on, or slide through the Duck (Knights can jump over it).',
-      'No check or checkmate — capture the enemy King to win. If you have zero legal moves, you win (Fowled!).'
-    ]
-  },
-  {
-    id: 'nocastling', name: 'No Castling', icon: '🚫', badge: 'Classic+', badgeCls: '', cat: 'classic',
-    desc: 'Pure chess without castling rights — King safety starts on move one.',
-    rules: [
-      'Standard chess rules except castling is permanently disabled for both players.',
-      'Keep your King safe through manual development and pawn structure.'
-    ]
-  },
-  {
-    id: 'blindfold', name: 'Blindfold Chess', icon: '🙈', badge: 'Memory', badgeCls: 'pill-blue', cat: 'tactical',
-    desc: 'Pieces stay invisible on the board. Track the game via the move list (with optional Peek).',
-    rules: [
-      'All standard chess rules apply, except pieces are hidden visually.',
-      'Use the move history and board coordinates to navigate. Tap “Peek (1.5s)” if you need a quick refresher.'
-    ]
-  }
-];
-
-const VARIANT_MAP = Object.fromEntries(VARIANTS.map(v => [v.id, v]));
-
-function pieceSVG(t, c) {
-  if (t === 'd') {
-    return `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg">
-      <path d="M12 29c-4 0-6 2.5-6 6 0 4 4.5 6.5 14 6.5s16-2.5 17-8c.6-3.2-1.2-6-4-6.5-3.3-.6-6.2 1.1-9.2.6-2.4-.4-3.2-3.4-2.1-6.5 1-2.8 1.5-5 1.3-7.6-.3-4.6-4.2-7.8-8.8-7.5-4.3.3-7.6 3.8-7.5 8 .1 3.2 1.9 5.5 3.8 6.9 1.6 1.2 2.2 2.9 1.5 5.1z" fill="#FFD43B" stroke="#231F20" stroke-width="2.1" stroke-linejoin="round"/>
-      <path d="M9.5 18.8l-5.8 1.7c-1 .3-.9 1.7.1 2l5.7 1.6" fill="#FF8C24" stroke="#231F20" stroke-width="1.8" stroke-linejoin="round"/>
-      <circle cx="13.5" cy="14.5" r="1.7" fill="#231F20"/>
-      <path d="M22 30.5c3.5 2.5 8.5 2 11.5-1" fill="none" stroke="#D9A300" stroke-width="2" stroke-linecap="round"/>
-    </svg>`;
-  }
-  const fill = c === 'w' ? '#FFFFFF' : '#242321';
-  const stroke = c === 'w' ? '#1E1E1E' : '#111111';
-  const detail = c === 'w' ? '#1E1E1E' : '#D9D6CE';
-  const sw = 1.6;
-  switch (t) {
-    case 'p':
-      return `<svg viewBox="0 0 45 45"><path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round"/></svg>`;
-    case 'r':
-      return `<svg viewBox="0 0 45 45"><g fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M9 39h27v-3H9v3zM12 36v-4h21v4H12zM11 14V9h4v2h5V9h5v2h5V9h4v5"/><path d="M34 14l-3 3H14l-3-3"/><path d="M31 17v12.5H14V17"/><path d="M31 29.5l1.5 2.5h-20l1.5-2.5"/><path d="M11 14h23" fill="none" stroke="${detail}"/></g></svg>`;
-    case 'n':
-      return `<svg viewBox="0 0 45 45"><g fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21"/><path d="M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.042-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4.003 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-.994-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-1.992 2.5-3c1 0 1 3 1 3"/><circle cx="9.5" cy="25.5" r="0.9" fill="${detail}" stroke="none"/><circle cx="15" cy="15.5" r="1.1" fill="${detail}" stroke="none"/>${c==='b'?`<path d="M24.55 10.4l-.45 1.45.5.15c3.15 1 5.65 2.49 7.9 6.75S35.75 29.06 35.25 39l-.05.5h2.25l.05-.5c.5-10.06-.88-16.85-3.25-21.34-2.37-4.49-5.79-6.64-9.19-7.16l-.51-.1z" fill="${detail}" stroke="none" opacity=".55"/>`:''}</g></svg>`;
-    case 'b':
-      return `<svg viewBox="0 0 45 45"><g fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.354.49-2.323.47-3-.5 1.354-1.94 3-2 3-2z" fill="${fill}"/><path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z" fill="${fill}"/><circle cx="22.5" cy="8" r="2.5" fill="${fill}"/><path d="M17.5 26h10M15 30h15m-7.5-14.5v5M20 18h5" stroke="${detail}" stroke-linejoin="miter"/></g></svg>`;
-    case 'q':
-      return `<svg viewBox="0 0 45 45"><g fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2"/><circle cx="14" cy="9" r="2"/><circle cx="22.5" cy="8" r="2"/><circle cx="31" cy="9" r="2"/><circle cx="39" cy="12" r="2"/><path d="M9 26c8.5-1.5 21-1.5 27 0l2-12-7 11V11l-5.5 13.5-3-15-3 15-5.5-13.5V25L7 14l2 12z"/><path d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z"/><path d="M11.5 30c3.5-1 18.5-1 22 0M12 33.5c6-1 15-1 21 0" fill="none" stroke="${detail}"/></g></svg>`;
-    case 'k':
-      return `<svg viewBox="0 0 45 45"><g fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M22.5 11.63V6M20 8h5" stroke-linejoin="miter"/><path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5" fill="${fill}" stroke-linecap="butt"/><path d="M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z" fill="${fill}"/><path d="M11.5 30c5.5-3 15.5-3 21 0M11.5 33.5c5.5-3 15.5-3 21 0M11.5 37c5.5-3 15.5-3 21 0" stroke="${detail}"/></g></svg>`;
-    default: return '';
-  }
-}
-
-const SFX = {
-  ctx: null, muted: false,
-  ensure() {
-    if (!this.ctx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) this.ctx = new AC();
-    }
-    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
-    return this.ctx;
-  },
-  toggleMute() {
-    this.muted = !this.muted;
-    const btn = document.getElementById('btn-mute');
-    if (btn) btn.textContent = this.muted ? '🔇 Muted' : '🔊 Sound';
-  },
-  tone(freq, dur, type='triangle', vol=0.14, slide=null, delay=0) {
-    if (this.muted) return;
-    const ctx = this.ensure();
-    if (!ctx) return;
-    const t0 = ctx.currentTime + delay;
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, t0);
-    if (slide) osc.frequency.exponentialRampToValueAtTime(slide, t0 + dur);
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.linearRampToValueAtTime(vol, t0 + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    osc.connect(g); g.connect(ctx.destination);
-    osc.start(t0); osc.stop(t0 + dur + 0.02);
-  },
-  noise(dur, vol=0.18) {
-    if (this.muted) return;
-    const ctx = this.ensure();
-    if (!ctx) return;
-    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(vol, ctx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
-    src.connect(g); g.connect(ctx.destination);
-    src.start();
-  },
-  play(kind) {
-    switch (kind) {
-      case 'move': this.tone(290, 0.075, 'triangle', 0.14, 140); break;
-      case 'capture': this.tone(180, 0.09, 'sawtooth', 0.14, 70); this.noise(0.06, 0.08); break;
-      case 'castle': this.tone(260, 0.07, 'triangle', 0.12, 160); this.tone(330, 0.08, 'triangle', 0.12, 200, 0.08); break;
-      case 'drop': this.tone(420, 0.08, 'sine', 0.14, 240); break;
-      case 'promote': this.tone(440, 0.09, 'triangle', 0.12); this.tone(660, 0.15, 'triangle', 0.14, null, 0.08); break;
-      case 'check': this.tone(580, 0.12, 'sawtooth', 0.12, 420); break;
-      case 'explode': this.noise(0.32, 0.24); this.tone(120, 0.3, 'sawtooth', 0.18, 36); break;
-      case 'duck': this.tone(560, 0.08, 'square', 0.06, 680); this.tone(460, 0.09, 'square', 0.05, 520, 0.07); break;
-      case 'win': this.tone(523, 0.12, 'triangle', 0.14); this.tone(659, 0.12, 'triangle', 0.14, null, 0.11); this.tone(784, 0.28, 'triangle', 0.16, null, 0.22); break;
-      case 'lose': this.tone(320, 0.15, 'triangle', 0.12); this.tone(240, 0.28, 'triangle', 0.12, 180, 0.14); break;
-      case 'error': this.tone(150, 0.12, 'square', 0.08, 120); break;
-    }
-  }
-};
-
-const opp = c => (c === 'w' ? 'b' : 'w');
-const inBounds = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
-const sqName = (r, c) => FILES[c] + (8 - r);
-const emptyBoard = () => Array.from({ length: 8 }, () => Array(8).fill(null));
-const emptyReserve = () => ({ w: { p: 0, n: 0, b: 0, r: 0, q: 0 }, b: { p: 0, n: 0, b: 0, r: 0, q: 0 } });
-
-const Engine = {
-  generate960Rank() {
-    const rank = Array(8).fill(null);
-    const lightSq = [0, 2, 4, 6], darkSq = [1, 3, 5, 7];
-    rank[lightSq[Math.floor(Math.random() * 4)]] = 'b';
-    rank[darkSq[Math.floor(Math.random() * 4)]] = 'b';
-    const empty = () => rank.map((v, i) => v === null ? i : -1).filter(i => i >= 0);
-    let e = empty();
-    rank[e[Math.floor(Math.random() * e.length)]] = 'q';
-    e = empty();
-    rank[e[Math.floor(Math.random() * e.length)]] = 'n';
-    e = empty();
-    rank[e[Math.floor(Math.random() * e.length)]] = 'n';
-    e = empty();
-    rank[e[0]] = 'r'; rank[e[1]] = 'k'; rank[e[2]] = 'r';
-    return rank.join('');
-  },
-
-  createState(mode, opts = {}) {
-    const board = emptyBoard();
-    let backRank = 'rnbqkbnr';
-    let wfK = 4, wfKR = 7, wfQR = 0;
-
-    if (mode === 'chess960') {
-      backRank = opts.chess960Rank || this.generate960Rank();
-      const rooks = [];
-      for (let c = 0; c < 8; c++) {
-        if (backRank[c] === 'k') wfK = c;
-        if (backRank[c] === 'r') rooks.push(c);
-      }
-      wfQR = rooks[0]; wfKR = rooks[1];
-    }
-
-    if (mode === 'horde') {
-      const std = 'rnbqkbnr';
-      for (let c = 0; c < 8; c++) {
-        board[0][c] = { t: std[c], c: 'b' };
-        board[1][c] = { t: 'p', c: 'b' };
-        board[4][c] = { t: 'p', c: 'w' };
-        board[5][c] = { t: 'p', c: 'w' };
-        board[6][c] = { t: 'p', c: 'w' };
-        board[7][c] = { t: 'p', c: 'w' };
-      }
-      for (const c of [1, 2, 5, 6]) board[3][c] = { t: 'p', c: 'w' };
-    } else {
-      for (let c = 0; c < 8; c++) {
-        board[0][c] = { t: backRank[c], c: 'b' };
-        board[1][c] = { t: 'p', c: 'b' };
-        board[6][c] = { t: 'p', c: 'w' };
-        board[7][c] = { t: backRank[c], c: 'w' };
-      }
-    }
-
-    const canCastle = !['nocastling', 'fog', 'giveaway'].includes(mode);
-    return {
-      mode, board, turn: 'w', backRank,
-      castling: {
-        wk: canCastle && mode !== 'horde', wq: canCastle && mode !== 'horde',
-        bk: canCastle, bq: canCastle,
-        wfK, wfKR, wfQR, bfK: wfK, bfKR: wfKR, bfQR: wfQR
-      },
-      ep: null,
-      checksGiven: { w: 0, b: 0 },
-      reserve: emptyReserve(),
-      duckPhase: false, duckPos: null,
-      lastMove: null, halfMove: 0, fullMove: 1,
-      history: [], gameOver: false, winner: null, reason: ''
-    };
-  },
-
-  clone(s) {
-    const nb = Array(8);
-    for (let r = 0; r < 8; r++) {
-      const row = Array(8);
-      for (let c = 0; c < 8; c++) {
-        const p = s.board[r][c];
-        row[c] = p ? { t: p.t, c: p.c, p: p.p ? true : false } : null;
-      }
-      nb[r] = row;
-    }
-    return {
-      mode: s.mode, board: nb, turn: s.turn, backRank: s.backRank,
-      castling: { ...s.castling },
-      ep: s.ep ? { r: s.ep.r, c: s.ep.c } : null,
-      checksGiven: { w: s.checksGiven.w, b: s.checksGiven.b },
-      reserve: { w: { ...s.reserve.w }, b: { ...s.reserve.b } },
-      duckPhase: s.duckPhase,
-      duckPos: s.duckPos ? { r: s.duckPos.r, c: s.duckPos.c } : null,
-      lastMove: s.lastMove ? { from: [...s.lastMove.from], to: [...s.lastMove.to] } : null,
-      halfMove: s.halfMove, fullMove: s.fullMove,
-      history: s.history.slice(),
-      gameOver: s.gameOver, winner: s.winner, reason: s.reason
-    };
-  },
-
-  findKing(board, color) {
-    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
-      const p = board[r][c];
-      if (p && p.t === 'k' && p.c === color) return { r, c };
-    }
-    return null;
-  },
-
-  areKingsAdjacent(board) {
-    const wk = this.findKing(board, 'w'), bk = this.findKing(board, 'b');
-    if (!wk || !bk) return false;
-    return Math.abs(wk.r - bk.r) <= 1 && Math.abs(wk.c - bk.c) <= 1;
-  },
-
-  isSquareAttacked(s, tr, tc, byColor, ignoreKing = false) {
-    const b = s.board;
-    const pRow = byColor === 'w' ? tr + 1 : tr - 1;
-    if (inBounds(pRow, tc - 1)) { const p = b[pRow][tc - 1]; if (p && p.c === byColor && p.t === 'p') return true; }
-    if (inBounds(pRow, tc + 1)) { const p = b[pRow][tc + 1]; if (p && p.c === byColor && p.t === 'p') return true; }
-    for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) {
-      const nr = tr + dr, nc = tc + dc;
-      if (inBounds(nr, nc)) { const p = b[nr][nc]; if (p && p.c === byColor && p.t === 'n') return true; }
-    }
-    if (!ignoreKing) {
-      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
-        if (!dr && !dc) continue;
-        const nr = tr + dr, nc = tc + dc;
-        if (inBounds(nr, nc)) { const p = b[nr][nc]; if (p && p.c === byColor && p.t === 'k') return true; }
-      }
-    }
-    const dirs = [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]];
-    for (let i = 0; i < 8; i++) {
-      const [dr, dc] = dirs[i], diag = i >= 4;
-      let nr = tr + dr, nc = tc + dc;
-      while (inBounds(nr, nc)) {
-        const p = b[nr][nc];
-        if (p) {
-          if (p.c === byColor && (p.t === 'q' || (diag ? p.t === 'b' : p.t === 'r'))) return true;
-          break;
-        }
-        nr += dr; nc += dc;
-      }
-    }
-    return false;
-  },
-
-  isInCheck(s, color) {
-    if (['giveaway', 'duck', 'fog'].includes(s.mode)) return false;
-    const k = this.findKing(s.board, color);
-    if (!k) return false;
-    if (s.mode === 'atomic') {
-      if (this.areKingsAdjacent(s.board)) return false;
-      return this.isSquareAttacked(s, k.r, k.c, opp(color), true);
-    }
-    return this.isSquareAttacked(s, k.r, k.c, opp(color), false);
-  },
-
-  canCastle(s, color, side) {
-    if (['nocastling', 'fog', 'giveaway'].includes(s.mode)) return false;
-    const cs = s.castling;
-    const row = color === 'w' ? 7 : 0;
-    const flag = color === 'w' ? (side === 'k' ? cs.wk : cs.wq) : (side === 'k' ? cs.bk : cs.bq);
-    if (!flag) return false;
-    const kFile = color === 'w' ? cs.wfK : cs.bfK;
-    const rFile = color === 'w' ? (side === 'k' ? cs.wfKR : cs.wfQR) : (side === 'k' ? cs.bfKR : cs.bfQR);
-    const kPiece = s.board[row][kFile], rPiece = s.board[row][rFile];
-    if (!kPiece || kPiece.t !== 'k' || kPiece.c !== color) return false;
-    if (!rPiece || rPiece.t !== 'r' || rPiece.c !== color) return false;
-
-    const kDest = side === 'k' ? 6 : 2;
-    const rDest = side === 'k' ? 5 : 3;
-    const minC = Math.min(kFile, rFile, kDest, rDest);
-    const maxC = Math.max(kFile, rFile, kDest, rDest);
-    for (let c = minC; c <= maxC; c++) {
-      if (c === kFile || c === rFile) continue;
-      const inKP = c >= Math.min(kFile, kDest) && c <= Math.max(kFile, kDest);
-      const inRP = c >= Math.min(rFile, rDest) && c <= Math.max(rFile, rDest);
-      if ((inKP || inRP) && s.board[row][c] !== null) return false;
-    }
-
-    if (s.mode !== 'duck') {
-      const step = kDest >= kFile ? 1 : -1;
-      for (let c = kFile; ; c += step) {
-        if (s.mode === 'atomic') {
-          if (!this.areKingsAdjacent(s.board) && this.isSquareAttacked(s, row, c, opp(color), true)) return false;
-        } else if (this.isSquareAttacked(s, row, c, opp(color), false)) return false;
-        if (c === kDest) break;
-      }
-    }
+  function isValidSq(r, c) {
+    if (r < 0 || r >= 14 || c < 0 || c >= 14) return false;
+    if ((r < 3 && c < 3) || (r < 3 && c >= 11) || (r >= 11 && c < 3) || (r >= 11 && c >= 11)) return false;
     return true;
-  },
+  }
 
-  pseudoMovesForPiece(s, r, c) {
-    const b = s.board, p = b[r][c];
-    if (!p || p.c !== s.turn) return [];
-    const out = [];
-    const dir = p.c === 'w' ? -1 : 1;
-    const promoList = s.mode === 'giveaway' ? PROMO_GIVE : PROMO_STD;
-    const promoRow = p.c === 'w' ? 0 : 7;
+  // ===== STATE =====
+  let board = [];
+  let turnIdx = 0;
+  let selected = null;
+  let legalMoves = [];
+  let lastMove = null;
+  let eliminated = { yellow: false, blue: false, green: false, red: false };
+  let gameOver = false;
+  let clocks = { yellow: 0, blue: 0, green: 0, red: 0 };
+  let timerHandle = null;
+  let sfxEnabled = true;
+  let audioCtx = null;
+  let peer = null, conn = null, myRole = null; // null = local, 'host' (yellow), 'guest' (green)
 
-    if (p.t === 'p') {
-      const r1 = r + dir;
-      if (inBounds(r1, c) && !b[r1][c]) {
-        if (r1 === promoRow) promoList.forEach(pr => out.push({ kind: 'move', from: [r, c], to: [r1, c], promo: pr }));
-        else {
-          out.push({ kind: 'move', from: [r, c], to: [r1, c] });
-          const startDouble = p.c === 'w' ? (r === 6 || (s.mode === 'horde' && r === 7)) : (r === 1);
-          const r2 = r + dir * 2;
-          if (startDouble && inBounds(r2, c) && !b[r2][c]) out.push({ kind: 'move', from: [r, c], to: [r2, c] });
+  function getControllers() {
+    const preset = document.getElementById('presetSelect').value;
+    if (preset === 'friends_vs_ai') return { yellow: 'human', green: 'human', blue: 'ai', red: 'ai' };
+    if (preset === 'all_human') return { yellow: 'human', green: 'human', blue: 'human', red: 'human' };
+    return { yellow: 'human', green: 'ai', blue: 'ai', red: 'ai' };
+  }
+
+  function playSfx(type) {
+    if (!sfxEnabled) return;
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    const now = audioCtx.currentTime;
+    if (type === 'move') {
+      osc.type = 'triangle'; osc.frequency.setValueAtTime(220, now);
+      osc.frequency.exponentialRampToValueAtTime(110, now + 0.08);
+      gain.gain.setValueAtTime(0.18, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      osc.start(now); osc.stop(now + 0.1);
+    } else if (type === 'capture') {
+      osc.type = 'sawtooth'; osc.frequency.setValueAtTime(180, now);
+      osc.frequency.exponentialRampToValueAtTime(60, now + 0.14);
+      gain.gain.setValueAtTime(0.22, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      osc.start(now); osc.stop(now + 0.16);
+    } else if (type === 'check') {
+      osc.type = 'sine'; osc.frequency.setValueAtTime(520, now);
+      osc.frequency.setValueAtTime(660, now + 0.08);
+      gain.gain.setValueAtTime(0.2, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      osc.start(now); osc.stop(now + 0.26);
+    }
+  }
+
+  // Exact piece setup matching your screenshot
+  function initBoard() {
+    board = Array.from({ length: 14 }, () => Array(14).fill(null));
+    const backRank = ['R', 'N', 'B', 'Q', 'K', 'B', 'N', 'R'];
+
+    // Yellow (Bottom, row 13 back, row 12 pawns) -> cols 3..10
+    for (let i = 0; i < 8; i++) {
+      board[13][3 + i] = { c: 'yellow', t: backRank[i], m: false };
+      board[12][3 + i] = { c: 'yellow', t: 'P', m: false };
+    }
+    // Green (Top, row 0 back, row 1 pawns) -> King on col 6, Queen on col 7 (matches screenshot)
+    const greenBack = ['R', 'N', 'B', 'K', 'Q', 'B', 'N', 'R'];
+    for (let i = 0; i < 8; i++) {
+      board[0][3 + i] = { c: 'green', t: greenBack[i], m: false };
+      board[1][3 + i] = { c: 'green', t: 'P', m: false };
+    }
+    // Blue (Left, col 0 back, col 1 pawns) -> King on row 6, Queen on row 7 (matches screenshot)
+    const blueBack = ['R', 'N', 'B', 'K', 'Q', 'B', 'N', 'R'];
+    for (let i = 0; i < 8; i++) {
+      board[3 + i][0] = { c: 'blue', t: blueBack[i], m: false };
+      board[3 + i][1] = { c: 'blue', t: 'P', m: false };
+    }
+    // Red (Right, col 13 back, col 12 pawns) -> Queen on row 6, King on row 7 (matches screenshot)
+    const redBack = ['R', 'N', 'B', 'Q', 'K', 'B', 'N', 'R'];
+    for (let i = 0; i < 8; i++) {
+      board[3 + i][13] = { c: 'red', t: redBack[i], m: false };
+      board[3 + i][12] = { c: 'red', t: 'P', m: false };
+    }
+  }
+
+  function pawnDir(color) {
+    if (color === 'yellow') return { dr: -1, dc: 0, start: (r, c) => r === 12, promo: (r, c) => r <= 5 };
+    if (color === 'green')  return { dr:  1, dc: 0, start: (r, c) => r === 1,  promo: (r, c) => r >= 8 };
+    if (color === 'blue')   return { dr:  0, dc: 1, start: (r, c) => c === 1,  promo: (r, c) => c >= 8 };
+    return                         { dr:  0, dc: -1, start: (r, c) => c === 12, promo: (r, c) => c <= 5 };
+  }
+
+  function getPseudoMoves(b, r, c) {
+    const p = b[r][c];
+    if (!p) return [];
+    const moves = [];
+    const myTeam = TEAM[p.c];
+    const addIfOk = (nr, nc) => {
+      if (!isValidSq(nr, nc)) return false;
+      const t = b[nr][nc];
+      if (!t) { moves.push({ fr: r, fc: c, tr: nr, tc: nc }); return true; }
+      if (TEAM[t.c] !== myTeam) moves.push({ fr: r, fc: c, tr: nr, tc: nc, cap: true });
+      return false;
+    };
+
+    if (p.t === 'P') {
+      const d = pawnDir(p.c);
+      const r1 = r + d.dr, c1 = c + d.dc;
+      if (isValidSq(r1, c1) && !b[r1][c1]) {
+        moves.push({ fr: r, fc: c, tr: r1, tc: c1 });
+        const r2 = r + d.dr * 2, c2 = c + d.dc * 2;
+        if (d.start(r, c) && isValidSq(r2, c2) && !b[r2][c2]) {
+          moves.push({ fr: r, fc: c, tr: r2, tc: c2 });
         }
       }
-      for (const dc of [-1, 1]) {
-        const nc = c + dc;
-        if (!inBounds(r1, nc)) continue;
-        const target = b[r1][nc];
-        if (target && target.c === opp(p.c)) {
-          if (r1 === promoRow) promoList.forEach(pr => out.push({ kind: 'move', from: [r, c], to: [r1, nc], promo: pr }));
-          else out.push({ kind: 'move', from: [r, c], to: [r1, nc] });
-        } else if (s.ep && s.ep.r === r1 && s.ep.c === nc) {
-          out.push({ kind: 'move', from: [r, c], to: [r1, nc], ep: true });
+      // Diagonal captures
+      const caps = d.dr !== 0 ? [[d.dr, -1], [d.dr, 1]] : [[-1, d.dc], [1, d.dc]];
+      for (const [kr, kc] of caps) {
+        const nr = r + kr, nc = c + kc;
+        if (isValidSq(nr, nc) && b[nr][nc] && TEAM[b[nr][nc].c] !== myTeam) {
+          moves.push({ fr: r, fc: c, tr: nr, tc: nc, cap: true });
         }
       }
-    } else if (p.t === 'n') {
-      for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) {
-        const nr = r + dr, nc = c + dc;
-        if (!inBounds(nr, nc)) continue;
-        const t = b[nr][nc];
-        if (!t || t.c === opp(p.c)) out.push({ kind: 'move', from: [r, c], to: [nr, nc] });
-      }
-    } else if (p.t === 'k') {
-      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
-        if (!dr && !dc) continue;
-        const nr = r + dr, nc = c + dc;
-        if (!inBounds(nr, nc)) continue;
-        const t = b[nr][nc];
-        if (!t || t.c === opp(p.c)) out.push({ kind: 'move', from: [r, c], to: [nr, nc] });
-      }
-      for (const side of ['k', 'q']) {
-        if (this.canCastle(s, p.c, side)) {
-          const kDest = side === 'k' ? 6 : 2;
-          const rFile = p.c === 'w' ? (side === 'k' ? s.castling.wfKR : s.castling.wfQR) : (side === 'k' ? s.castling.bfKR : s.castling.bfQR);
-          out.push({ kind: 'move', from: [r, c], to: [r, kDest], castle: side, rookFile: rFile });
-        }
-      }
+    } else if (p.t === 'N') {
+      for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) addIfOk(r+dr, c+dc);
+    } else if (p.t === 'K') {
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if (dr || dc) addIfOk(r+dr, c+dc);
     } else {
-      const dirs = p.t === 'b' ? [[-1,-1],[-1,1],[1,-1],[1,1]]
-        : p.t === 'r' ? [[-1,0],[1,0],[0,-1],[0,1]]
-        : [[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]];
+      const dirs = [];
+      if (p.t === 'B' || p.t === 'Q') dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
+      if (p.t === 'R' || p.t === 'Q') dirs.push([-1,0],[1,0],[0,-1],[0,1]);
       for (const [dr, dc] of dirs) {
         let nr = r + dr, nc = c + dc;
-        while (inBounds(nr, nc)) {
-          const t = b[nr][nc];
-          if (!t) out.push({ kind: 'move', from: [r, c], to: [nr, nc] });
-          else { if (t.c === opp(p.c)) out.push({ kind: 'move', from: [r, c], to: [nr, nc] }); break; }
-          nr += dr; nc += dc;
-        }
-      }
-    }
-    return out;
-  },
-
-  applyMoveRaw(s, m) {
-    const next = this.clone(s);
-    const b = next.board;
-    let captured = null;
-    const explodedSquares = [];
-    let isCastle = false, isEP = false, isDrop = false, isDuck = false;
-
-    if (m.kind === 'duck') {
-      if (next.duckPos) b[next.duckPos.r][next.duckPos.c] = null;
-      b[m.to[0]][m.to[1]] = { t: 'd', c: 'x' };
-      next.duckPos = { r: m.to[0], c: m.to[1] };
-      next.duckPhase = false;
-      next.turn = opp(next.turn);
-      if (next.turn === 'w') next.fullMove++;
-      isDuck = true;
-      return { next, captured, explodedSquares, isCastle, isEP, isDrop, isDuck };
-    }
-
-    if (m.kind === 'drop') {
-      isDrop = true;
-      next.reserve[next.turn][m.piece] = Math.max(0, next.reserve[next.turn][m.piece] - 1);
-      b[m.to[0]][m.to[1]] = { t: m.piece, c: next.turn, p: false };
-      next.ep = null;
-      next.lastMove = { from: [...m.to], to: [...m.to] };
-      next.halfMove = m.piece === 'p' ? 0 : next.halfMove + 1;
-      next.turn = opp(next.turn);
-      if (next.turn === 'w') next.fullMove++;
-      return { next, captured, explodedSquares, isCastle, isEP, isDrop, isDuck };
-    }
-
-    const [fr, fc] = m.from, [tr, tc] = m.to;
-    const moving = b[fr][fc];
-    if (!moving) return { next, captured, explodedSquares, isCastle, isEP, isDrop, isDuck };
-
-    if (m.ep || (moving.t === 'p' && s.ep && tr === s.ep.r && tc === s.ep.c && fc !== tc && !b[tr][tc])) {
-      isEP = true; captured = b[fr][tc]; b[fr][tc] = null;
-    } else if (b[tr][tc]) {
-      captured = b[tr][tc];
-    }
-
-    if (m.castle) {
-      isCastle = true;
-      const rFile = m.rookFile !== undefined ? m.rookFile
-        : (moving.c === 'w' ? (m.castle === 'k' ? next.castling.wfKR : next.castling.wfQR) : (m.castle === 'k' ? next.castling.bfKR : next.castling.bfQR));
-      const rook = b[fr][rFile];
-      const kDest = m.castle === 'k' ? 6 : 2;
-      const rDest = m.castle === 'k' ? 5 : 3;
-      b[fr][fc] = null; b[fr][rFile] = null;
-      b[fr][kDest] = moving; b[fr][rDest] = rook;
-      if (moving.c === 'w') { next.castling.wk = false; next.castling.wq = false; }
-      else { next.castling.bk = false; next.castling.bq = false; }
-    } else {
-      b[fr][fc] = null;
-      b[tr][tc] = m.promo ? { t: m.promo, c: moving.c, p: true } : moving;
-      if (s.mode === 'atomic' && captured) {
-        b[tr][tc] = null; explodedSquares.push([tr, tc]);
-        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
-          const er = tr + dr, ec = tc + dc;
-          if (!inBounds(er, ec)) continue;
-          const victim = b[er][ec];
-          if (victim && victim.t !== 'p' && victim.t !== 'd') { b[er][ec] = null; explodedSquares.push([er, ec]); }
-        }
-      }
-    }
-
-    if (moving.t === 'k') {
-      if (moving.c === 'w') { next.castling.wk = false; next.castling.wq = false; }
-      else { next.castling.bk = false; next.castling.bq = false; }
-    }
-    if (moving.t === 'r') {
-      if (moving.c === 'w' && fr === 7) {
-        if (fc === next.castling.wfKR) next.castling.wk = false;
-        if (fc === next.castling.wfQR) next.castling.wq = false;
-      } else if (moving.c === 'b' && fr === 0) {
-        if (fc === next.castling.bfKR) next.castling.bk = false;
-        if (fc === next.castling.bfQR) next.castling.bq = false;
-      }
-    }
-    if (captured && captured.t === 'r') {
-      if (tr === 7 && tc === next.castling.wfKR) next.castling.wk = false;
-      if (tr === 7 && tc === next.castling.wfQR) next.castling.wq = false;
-      if (tr === 0 && tc === next.castling.bfKR) next.castling.bk = false;
-      if (tr === 0 && tc === next.castling.bfQR) next.castling.bq = false;
-    }
-
-    next.ep = null;
-    if (moving.t === 'p' && Math.abs(tr - fr) === 2) {
-      if (!(s.mode === 'horde' && moving.c === 'w' && fr === 7)) next.ep = { r: (fr + tr) / 2, c: fc };
-    }
-
-    if (s.mode === 'crazyhouse' && captured) {
-      const pt = captured.p ? 'p' : captured.t;
-      if (pt !== 'k' && pt !== 'd') next.reserve[moving.c][pt]++;
-    }
-
-    next.lastMove = { from: [fr, fc], to: [tr, tc] };
-    next.halfMove = (moving.t === 'p' || captured) ? 0 : next.halfMove + 1;
-
-    if (s.mode === 'duck' && this.findKing(b, opp(s.turn))) {
-      next.duckPhase = true;
-      return { next, captured, explodedSquares, isCastle, isEP, isDrop, isDuck };
-    }
-
-    next.turn = opp(next.turn);
-    if (next.turn === 'w') next.fullMove++;
-    return { next, captured, explodedSquares, isCastle, isEP, isDrop, isDuck };
-  },
-
-  isMoveLegal(s, m) {
-    const mover = s.turn;
-    const { next } = this.applyMoveRaw(s, m);
-    if (['giveaway', 'duck', 'fog'].includes(s.mode)) return true;
-    if (s.mode === 'horde' && mover === 'w') return true;
-    if (s.mode === 'atomic') {
-      const myK = this.findKing(next.board, mover);
-      if (!myK) return false;
-      const oppK = this.findKing(next.board, opp(mover));
-      if (!oppK) return true;
-      if (this.areKingsAdjacent(next.board)) return true;
-      return !this.isSquareAttacked(next, myK.r, myK.c, opp(mover), true);
-    }
-    const myK = this.findKing(next.board, mover);
-    if (!myK) return false;
-    return !this.isSquareAttacked(next, myK.r, myK.c, opp(mover), false);
-  },
-
-  getLegalMoves(s, includeDrops = true) {
-    if (s.gameOver) return [];
-    if (s.mode === 'duck' && s.duckPhase) {
-      const out = [];
-      for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
-        if (s.board[r][c] === null) out.push({ kind: 'duck', to: [r, c] });
-      }
-      return out;
-    }
-
-    let moves = [];
-    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
-      const p = s.board[r][c];
-      if (!p || p.c !== s.turn) continue;
-      for (const m of this.pseudoMovesForPiece(s, r, c)) {
-        if (this.isMoveLegal(s, m)) moves.push(m);
-      }
-    }
-
-    if (s.mode === 'giveaway') {
-      const caps = moves.filter(m => m.ep || s.board[m.to[0]][m.to[1]] !== null);
-      return caps.length > 0 ? caps : moves;
-    }
-
-    if (includeDrops && (s.mode === 'crazyhouse' || s.mode === '2v2')) {
-      const res = s.reserve[s.turn];
-      for (const pt of ['p', 'n', 'b', 'r', 'q']) {
-        if (!res[pt] || res[pt] <= 0) continue;
-        for (let r = 0; r < 8; r++) {
-          if (pt === 'p' && (r === 0 || r === 7)) continue;
-          for (let c = 0; c < 8; c++) {
-            if (s.board[r][c] !== null) continue;
-            const dm = { kind: 'drop', piece: pt, to: [r, c] };
-            if (this.isMoveLegal(s, dm)) moves.push(dm);
-          }
-        }
+        while (addIfOk(nr, nc)) { nr += dr; nc += dc; }
       }
     }
     return moves;
-  },
-
-  countPieces(board, color) {
-    let n = 0;
-    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if (board[r][c] && board[r][c].c === color) n++;
-    return n;
-  },
-
-  formatSAN(before, after, m, captured, isCheck, isMate) {
-    if (m.kind === 'duck') return `🦆${sqName(m.to[0], m.to[1])}`;
-    if (m.kind === 'drop') return `${m.piece === 'p' ? '' : m.piece.toUpperCase()}@${sqName(m.to[0], m.to[1])}${isMate ? '#' : isCheck ? '+' : ''}`;
-    if (m.castle) return (m.castle === 'k' ? 'O-O' : 'O-O-O') + (isMate ? '#' : isCheck ? '+' : '');
-    const p = before.board[m.from[0]][m.from[1]], cap = !!captured;
-    let san = (!p || p.t === 'p') ? (cap ? FILES[m.from[1]] + 'x' : '') + sqName(m.to[0], m.to[1]) : p.t.toUpperCase() + (cap ? 'x' : '') + sqName(m.to[0], m.to[1]);
-    if (m.promo) san += '=' + m.promo.toUpperCase();
-    if (before.mode === 'atomic' && cap) san += '💥';
-    if (isMate) san += '#'; else if (isCheck) san += '+';
-    return san;
-  },
-
-  applyFullMove(s, m, partnerState = null) {
-    const mover = s.turn;
-    const res = this.applyMoveRaw(s, m);
-    const next = res.next;
-
-    if (s.mode === '2v2' && partnerState && res.captured) {
-      const pt = res.captured.p ? 'p' : res.captured.t;
-      if (pt !== 'k' && pt !== 'd') partnerState.reserve[opp(mover)][pt]++;
-    }
-
-    let isCheck = false;
-    if (!res.isDuck && ['standard','koth','threecheck','chess960','atomic','horde','crazyhouse','nocastling','blindfold','2v2'].includes(next.mode)) {
-      isCheck = this.isInCheck(next, next.turn);
-      if (isCheck) next.checksGiven[mover]++;
-    }
-
-    const nextMoves = this.getLegalMoves(next);
-    let isMate = false;
-
-    if (next.mode === 'koth') {
-      const mk = this.findKing(next.board, mover);
-      if (mk && mk.r >= 3 && mk.r <= 4 && mk.c >= 3 && mk.c <= 4) {
-        next.gameOver = true; next.winner = mover; next.reason = `${mover === 'w' ? 'White' : 'Black'} reached the center hill!`;
-      }
-    }
-    if (!next.gameOver && next.mode === 'threecheck' && next.checksGiven[mover] >= 3) {
-      next.gameOver = true; next.winner = mover; next.reason = `${mover === 'w' ? 'White' : 'Black'} delivered 3 checks!`;
-    }
-    if (!next.gameOver && (next.mode === 'atomic' || next.mode === 'fog' || next.mode === 'duck')) {
-      if (!this.findKing(next.board, 'b')) { next.gameOver = true; next.winner = 'w'; next.reason = next.mode === 'atomic' ? 'Black’s King exploded!' : 'Black’s King was captured!'; }
-      else if (!this.findKing(next.board, 'w')) { next.gameOver = true; next.winner = 'b'; next.reason = next.mode === 'atomic' ? 'White’s King exploded!' : 'White’s King was captured!'; }
-    }
-    if (!next.gameOver && next.mode === 'horde' && this.countPieces(next.board, 'w') === 0) {
-      next.gameOver = true; next.winner = 'b'; next.reason = 'Black eliminated the entire Horde!';
-    }
-    if (!next.gameOver && next.mode === 'giveaway') {
-      if (this.countPieces(next.board, mover) === 0) { next.gameOver = true; next.winner = mover; next.reason = `${mover === 'w' ? 'White' : 'Black'} gave away all pieces!`; }
-      else if (nextMoves.length === 0) { next.gameOver = true; next.winner = next.turn; next.reason = `${next.turn === 'w' ? 'White' : 'Black'} has no legal moves and wins!`; }
-    }
-    if (!next.gameOver && next.mode === 'duck' && !next.duckPhase && nextMoves.length === 0) {
-      next.gameOver = true; next.winner = next.turn; next.reason = `${next.turn === 'w' ? 'White' : 'Black'} was fowled (stalemated) and wins!`;
-    }
-    if (!next.gameOver && !['giveaway', 'duck'].includes(next.mode) && nextMoves.length === 0) {
-      if (isCheck) { isMate = true; next.gameOver = true; next.winner = mover; next.reason = `Checkmate! ${mover === 'w' ? 'White' : 'Black'} wins!`; }
-      else { next.gameOver = true; next.winner = 'draw'; next.reason = 'Draw by stalemate.'; }
-    }
-    if (!next.gameOver && next.halfMove >= 100 && !['crazyhouse','2v2','horde','duck','giveaway'].includes(next.mode)) {
-      next.gameOver = true; next.winner = 'draw'; next.reason = 'Draw by 50-move rule.';
-    }
-
-    const san = this.formatSAN(s, next, m, res.captured, isCheck, isMate);
-    if (res.isDuck && next.history.length > 0) next.history[next.history.length - 1] += ' ' + san;
-    else next.history.push(san);
-    return { next, ...res, isCheck, isMate, san };
-  },
-
-  getFogVisible(s, color) {
-    const vis = Array.from({ length: 8 }, () => Array(8).fill(false));
-    const tmp = this.clone(s);
-    tmp.turn = color;
-    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
-      const p = tmp.board[r][c];
-      if (!p || p.c !== color) continue;
-      vis[r][c] = true;
-      for (const m of this.pseudoMovesForPiece(tmp, r, c)) vis[m.to[0]][m.to[1]] = true;
-    }
-    return vis;
   }
-};
 
-const PST_PAWN = [
-  0,0,0,0,0,0,0,0, 50,50,50,50,50,50,50,50, 12,12,20,30,30,20,12,12,
-  5,5,10,27,27,10,5,5, 0,0,0,24,24,0,0,0, 5,-5,-10,0,0,-10,-5,5,
-  5,10,10,-20,-20,10,10,5, 0,0,0,0,0,0,0,0
-];
-const PST_KNIGHT = [
-  -50,-40,-30,-30,-30,-30,-40,-50, -40,-20,0,5,5,0,-20,-40,
-  -30,5,12,18,18,12,5,-30, -30,5,18,22,22,18,5,-30,
-  -30,5,18,22,22,18,5,-30, -30,5,12,15,15,12,5,-30,
-  -40,-20,0,5,5,0,-20,-40, -50,-40,-30,-30,-30,-30,-40,-50
-];
-const PST_CENTER = [
-  -20,-10,-10,-5,-5,-10,-10,-20, -10,0,5,5,5,5,0,-10,
-  -10,5,10,15,15,10,5,-10, -5,5,15,20,20,15,5,-5,
-  -5,5,15,20,20,15,5,-5, -10,5,10,15,15,10,5,-10,
-  -10,0,5,5,5,5,0,-10, -20,-10,-10,-5,-5,-10,-10,-20
-];
-
-const AI = {
-  nodes: 0, maxNodes: 24000,
-
-  evaluate(s, perspective) {
-    if (s.gameOver) return s.winner === 'draw' ? 0 : (s.winner === perspective ? 999999 : -999999);
-    const giveaway = s.mode === 'giveaway';
-    let score = 0, wk = null, bk = null;
-
-    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
-      const p = s.board[r][c];
-      if (!p || p.t === 'd') continue;
-      if (p.t === 'k') { if (p.c === 'w') wk = { r, c }; else bk = { r, c }; }
-      let v = giveaway ? 200 : (PIECE_VAL[p.t] || 0);
-      if (s.mode === 'atomic' && p.t === 'p') v += 60;
-      const idx = p.c === 'w' ? r * 8 + c : (7 - r) * 8 + c;
-      if (!giveaway) {
-        if (p.t === 'p') v += PST_PAWN[idx] * (s.mode === 'horde' ? 1.5 : 1);
-        else if (p.t === 'n') v += PST_KNIGHT[idx];
-        else if (p.t === 'b' || p.t === 'q') v += PST_CENTER[idx];
-      }
-      score += (p.c === 'w' ? v : -v);
-    }
-
-    if (s.mode === 'crazyhouse' || s.mode === '2v2') {
-      for (const pt of ['p', 'n', 'b', 'r', 'q']) score += (s.reserve.w[pt] - s.reserve.b[pt]) * DROP_VAL[pt];
-    }
-    if (s.mode === 'koth' && wk && bk) {
-      const dist = k => Math.max(0, Math.abs(k.r - 3.5) - 0.5) + Math.max(0, Math.abs(k.c - 3.5) - 0.5);
-      score += (dist(bk) - dist(wk)) * 110;
-    }
-    if (s.mode === 'threecheck') score += (s.checksGiven.w - s.checksGiven.b) * 350;
-    if (giveaway) score = -score;
-    return perspective === 'w' ? score : -score;
-  },
-
-  orderMoves(s, moves) {
-    const capScore = m => {
-      if (m.kind === 'drop') return 140 + (DROP_VAL[m.piece] || 0) * 0.25;
-      if (m.kind === 'duck') return 0;
-      const victim = m.ep ? { t: 'p' } : s.board[m.to[0]][m.to[1]];
-      const attacker = s.board[m.from[0]][m.from[1]];
-      let sc = 0;
-      if (victim) sc += 1000 + (PIECE_VAL[victim.t] || 0) * 10 - (attacker ? PIECE_VAL[attacker.t] || 0 : 0);
-      if (m.promo) sc += 800 + (PIECE_VAL[m.promo] || 0);
-      if (m.castle) sc += 180;
-      if (s.mode === 'koth' && attacker && attacker.t === 'k' && m.to[0] >= 3 && m.to[0] <= 4 && m.to[1] >= 3 && m.to[1] <= 4) sc += 50000;
-      return sc;
-    };
-    return moves.slice().sort((a, b) => capScore(b) - capScore(a));
-  },
-
-  pickDuckSquare(s, tier) {
-    const moves = Engine.getLegalMoves(s);
-    if (moves.length === 0) return null;
-    if (tier === 0) return moves[Math.floor(Math.random() * moves.length)];
-    const me = s.turn, enemy = opp(me);
-    const myK = Engine.findKing(s.board, me), oppK = Engine.findKing(s.board, enemy);
-    let best = moves[0], bestSc = -1e9;
-    for (const m of moves) {
-      const [r, c] = m.to;
-      let sc = Math.random() * (tier === 1 ? 120 : 12);
-      if (myK) {
-        const dMy = Math.max(Math.abs(r - myK.r), Math.abs(c - myK.c));
-        const aligned = (r === myK.r || c === myK.c || Math.abs(r - myK.r) === Math.abs(c - myK.c));
-        if (aligned && dMy <= 3) {
-          const copy = Engine.clone(s);
-          const beforeAtk = Engine.isSquareAttacked(copy, myK.r, myK.c, enemy, true);
-          if (copy.duckPos) copy.board[copy.duckPos.r][copy.duckPos.c] = null;
-          copy.board[r][c] = { t: 'd', c: 'x' };
-          const afterAtk = Engine.isSquareAttacked(copy, myK.r, myK.c, enemy, true);
-          if (beforeAtk && !afterAtk) sc += 600;
-          else sc += (4 - dMy) * 14;
-        }
-      }
-      if (oppK && Math.max(Math.abs(r - oppK.r), Math.abs(c - oppK.c)) === 1) sc += 25;
-      if (sc > bestSc) { bestSc = sc; best = m; }
-    }
-    return best;
-  },
-
-  negamax(s, depth, alpha, beta, perspective) {
-    this.nodes++;
-    if (s.gameOver || depth <= 0 || this.nodes > this.maxNodes) return this.evaluate(s, perspective);
-    const moves = this.orderMoves(s, Engine.getLegalMoves(s));
-    if (moves.length === 0) return this.evaluate(s, perspective);
-    const capLimit = (s.mode === 'crazyhouse' || s.mode === '2v2') && depth >= 2 ? 28 : moves.length;
-    const list = moves.length > capLimit ? moves.slice(0, capLimit) : moves;
-
-    let best = -1e9;
-    for (const m of list) {
-      const { next } = Engine.applyMoveRaw(s, m);
-      if (next.mode === 'duck' && next.duckPhase) { next.duckPhase = false; next.turn = opp(next.turn); }
-      if (next.mode === 'koth') {
-        const mk = Engine.findKing(next.board, s.turn);
-        if (mk && mk.r >= 3 && mk.r <= 4 && mk.c >= 3 && mk.c <= 4) { next.gameOver = true; next.winner = s.turn; }
-      }
-      if (['atomic','duck','fog'].includes(next.mode) && !Engine.findKing(next.board, opp(s.turn))) { next.gameOver = true; next.winner = s.turn; }
-      if (next.mode === 'horde' && Engine.countPieces(next.board, 'w') === 0) { next.gameOver = true; next.winner = 'b'; }
-      if (next.mode === 'giveaway' && Engine.countPieces(next.board, s.turn) === 0) { next.gameOver = true; next.winner = s.turn; }
-
-      const val = -this.negamax(next, depth - 1, -beta, -alpha, opp(perspective));
-      if (val > best) best = val;
-      if (val > alpha) alpha = val;
-      if (alpha >= beta) break;
-    }
-    return best;
-  },
-
-  chooseMove(s, tier = 2) {
-    if (s.gameOver) return null;
-    if (s.mode === 'duck' && s.duckPhase) return this.pickDuckSquare(s, tier);
-    const moves = Engine.getLegalMoves(s);
-    if (moves.length === 0) return null;
-    if (moves.length === 1) return moves[0];
-    if (tier === 0 && Math.random() < 0.72) return moves[Math.floor(Math.random() * moves.length)];
-
-    const perspective = s.turn;
-    const ordered = this.orderMoves(s, moves);
-    const depth = tier <= 1 ? 1 : (tier <= 3 ? 2 : 3);
-    this.nodes = 0;
-    this.maxNodes = tier === 4 ? 30000 : (tier === 3 ? 16000 : 9000);
-    const rootCap = (s.mode === 'crazyhouse' || s.mode === '2v2') && tier >= 3 ? 40 : ordered.length;
-    const candidates = ordered.length > rootCap ? ordered.slice(0, rootCap) : ordered;
-
-    const scored = [];
-    for (const m of candidates) {
-      const { next } = Engine.applyFullMove(s, m);
-      if (next.gameOver && next.winner === perspective) return m;
-      let sc;
-      if (tier === 1) sc = this.evaluate(next, perspective) + (Math.random() * 140 - 70);
-      else {
-        const subNext = (next.mode === 'duck' && next.duckPhase)
-          ? { ...Engine.clone(next), duckPhase: false, turn: opp(next.turn) } : next;
-        sc = -this.negamax(subNext, depth - 1, -1e9, 1e9, opp(perspective));
-        if (tier === 2) sc += (Math.random() * 34 - 17);
-        else if (tier === 3) sc += (Math.random() * 10 - 5);
-      }
-      scored.push({ m, sc });
-    }
-    scored.sort((a, b) => b.sc - a.sc);
-    if (tier === 0) return scored[Math.min(scored.length - 1, Math.floor(Math.random() * 4))].m;
-    return scored[0].m;
+  function findKing(b, color) {
+    for (let r = 0; r < 14; r++)
+      for (let c = 0; c < 14; c++)
+        if (b[r][c] && b[r][c].c === color && b[r][c].t === 'K') return { r, c };
+    return null;
   }
-};
 
-const Net = {
-  peer: null, conn: null, active: false, role: null, roomCode: '',
-  sessionId: '', lastAppliedSessionId: '', waitingForInit: false,
-  initSent: false, seq: 0, reconnectAttempts: 0,
-  peerConfig: { debug: 0, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] } },
-
-  makeCode() {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    let s = '';
-    for (let i = 0; i < 6; i++) s += chars[Math.floor(Math.random() * chars.length)];
-    return s;
-  },
-
-  cleanup() {
-    if (this.conn) { try { this.conn.close(); } catch (_) {} this.conn = null; }
-    if (this.peer) { try { this.peer.destroy(); } catch (_) {} this.peer = null; }
-    this.active = false; this.role = null; this.roomCode = '';
-    this.sessionId = ''; this.lastAppliedSessionId = '';
-    this.waitingForInit = false; this.initSent = false; this.seq = 0; this.reconnectAttempts = 0;
-    UI.updateNetPill();
-  },
-
-  setStatus(elId, cls, text) {
-    const el = document.getElementById(elId);
-    if (el) el.innerHTML = `<span class="dot ${cls}"></span><span>${text}</span>`;
-  },
-
-  hostRoom(mode, aiTier, hostSideChoice) {
-    this.cleanup();
-    if (typeof Peer === 'undefined') { UI.toast('PeerJS failed to load — check your internet connection.'); return; }
-    this.role = 'host';
-    this.roomCode = this.makeCode();
-    this.sessionId = 'S-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
-    this.initSent = false;
-
-    document.getElementById('p2p-title').textContent = `Host: ${VARIANT_MAP[mode].name}`;
-    document.getElementById('p2p-host-view').classList.remove('hidden');
-    document.getElementById('p2p-join-view').classList.add('hidden');
-    document.getElementById('p2p-code-box').textContent = this.roomCode;
-    document.getElementById('p2p-modal').classList.remove('hidden');
-    this.setStatus('p2p-host-status', 'pulse', 'Connecting to signaling server…');
-
-    const hostSide = mode === '2v2' ? 'w' : (hostSideChoice === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : hostSideChoice);
-    const pendingOpts = { mode, aiTier, hostSide, chess960Rank: mode === 'chess960' ? Engine.generate960Rank() : null };
-
-    const peer = new Peer(PEER_PREFIX + this.roomCode, this.peerConfig);
-    this.peer = peer;
-
-    peer.on('open', () => {
-      this.active = true; this.reconnectAttempts = 0;
-      this.setStatus('p2p-host-status', 'pulse', 'Room open! Waiting for friend to join…');
-      UI.updateNetPill();
-    });
-    peer.on('connection', incoming => {
-      if (this.conn && this.conn.open) { try { incoming.close(); } catch (_) {} return; }
-      this.conn = incoming; this.initSent = false;
-      this.bindConn(incoming, pendingOpts);
-    });
-    peer.on('disconnected', () => {
-      if (this.reconnectAttempts < 3 && this.peer && !this.peer.destroyed) {
-        this.reconnectAttempts++;
-        this.setStatus('p2p-host-status', 'pulse', `Reconnecting signaling (${this.reconnectAttempts}/3)…`);
-        setTimeout(() => { try { this.peer.reconnect(); } catch (_) {} }, 1500 * this.reconnectAttempts);
-      } else this.setStatus('p2p-host-status', 'err', 'Signaling disconnected.');
-    });
-    peer.on('error', err => {
-      const msg = err?.type === 'unavailable-id' ? 'Room code taken, retrying…' : `Peer error: ${err?.type || err?.message || 'unknown'}`;
-      this.setStatus('p2p-host-status', 'err', msg);
-      if (err?.type === 'unavailable-id') setTimeout(() => this.hostRoom(mode, aiTier, hostSideChoice), 400);
-    });
-  },
-
-  joinFromInput() {
-    const raw = (document.getElementById('p2p-join-input').value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (raw.length < 4) { this.setStatus('p2p-join-status', 'err', 'Enter a valid 6-character room code.'); SFX.play('error'); return; }
-    this.joinRoom(raw);
-  },
-
-  joinRoom(code) {
-    this.cleanup();
-    if (typeof Peer === 'undefined') { UI.toast('PeerJS failed to load — check your internet connection.'); return; }
-    this.role = 'guest'; this.roomCode = code.toUpperCase(); this.waitingForInit = true;
-    document.getElementById('btn-do-join').disabled = true;
-    this.setStatus('p2p-join-status', 'pulse', `Connecting to room ${this.roomCode}…`);
-
-    const peer = new Peer(this.peerConfig);
-    this.peer = peer;
-
-    peer.on('open', () => {
-      this.active = true;
-      const conn = peer.connect(PEER_PREFIX + this.roomCode, { reliable: true });
-      this.conn = conn;
-      this.bindConn(conn, null);
-    });
-    peer.on('error', err => {
-      document.getElementById('btn-do-join').disabled = false;
-      this.waitingForInit = false;
-      this.setStatus('p2p-join-status', 'err', err?.type === 'peer-unavailable' ? `Room ${this.roomCode} not found or host left.` : `Connection error: ${err?.type || err?.message || 'unknown'}`);
-      SFX.play('error');
-    });
-    peer.on('disconnected', () => {
-      if (this.reconnectAttempts < 3 && this.peer && !this.peer.destroyed) {
-        this.reconnectAttempts++;
-        UI.toast(`Connection hiccup — reconnecting (${this.reconnectAttempts}/3)…`);
-        setTimeout(() => { try { this.peer.reconnect(); } catch (_) {} }, 1500 * this.reconnectAttempts);
+  function isInCheck(b, color) {
+    const k = findKing(b, color);
+    if (!k) return true;
+    const myTeam = TEAM[color];
+    for (let r = 0; r < 14; r++) {
+      for (let c = 0; c < 14; c++) {
+        const p = b[r][c];
+        if (!p || TEAM[p.c] === myTeam || eliminated[p.c]) continue;
+        const ms = getPseudoMoves(b, r, c);
+        if (ms.some(m => m.tr === k.r && m.tc === k.c)) return true;
       }
-    });
-  },
-
-  sendInitOnce(conn, pendingOpts) {
-    if (this.role !== 'host' || this.initSent || !conn || !conn.open) return;
-    this.initSent = true;
-    const opts = pendingOpts || {
-      mode: Game.mode, aiTier: Game.aiTier,
-      hostSide: Game.localSideA || 'w',
-      chess960Rank: Game.boards[0]?.backRank || null
-    };
-    this.sessionId = 'S-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
-    this.seq = 0;
-    Game.launch({
-      mode: opts.mode, sessionType: 'p2p', aiTier: opts.aiTier,
-      humanSide: opts.hostSide, chess960Rank: opts.chess960Rank, isHost: true
-    });
-    this.send({
-      type: 'init', sessionId: this.sessionId, mode: opts.mode,
-      aiTier: opts.aiTier, hostSide: opts.hostSide, chess960Rank: Game.boards[0].backRank
-    });
-    UI.closeModal('p2p-modal');
-    UI.toast('Friend connected! Game started.');
-    UI.updateNetPill();
-  },
-
-  bindConn(conn, pendingOpts) {
-    conn.on('open', () => {
-      if (this.role === 'host') {
-        this.setStatus('p2p-host-status', 'ok', 'Peer connected! Launching game…');
-        this.sendInitOnce(conn, pendingOpts);
-      } else {
-        this.setStatus('p2p-join-status', 'pulse', 'Connected! Waiting for host game setup…');
-      }
-      UI.updateNetPill();
-    });
-
-    conn.on('data', data => {
-      if (!data || typeof data !== 'object') return;
-      switch (data.type) {
-        case 'init': {
-          if (this.role !== 'guest') return;
-          if (!data.sessionId || data.sessionId === this.lastAppliedSessionId) return;
-          this.lastAppliedSessionId = data.sessionId;
-          this.sessionId = data.sessionId;
-          this.waitingForInit = false;
-          this.seq = 0;
-          document.getElementById('btn-do-join').disabled = false;
-          UI.closeModal('p2p-modal');
-          const guestSide = data.mode === '2v2' ? 'b' : opp(data.hostSide);
-          Game.launch({
-            mode: data.mode, sessionType: 'p2p', aiTier: data.aiTier,
-            humanSide: guestSide, chess960Rank: data.chess960Rank, isHost: false
-          });
-          this.send({ type: 'initAck', sessionId: data.sessionId });
-          UI.toast(`Joined ${VARIANT_MAP[data.mode].name}!`);
-          UI.updateNetPill();
-          break;
-        }
-        case 'initAck': {
-          UI.updateNetPill();
-          break;
-        }
-        case 'move': {
-          if (data.sessionId !== this.sessionId) return;
-          Game.receiveRemoteMove(data.boardIdx || 0, data.move);
-          break;
-        }
-        case 'resign': {
-          if (data.sessionId !== this.sessionId) return;
-          Game.applyRemoteResign(data.side, data.boardIdx || 0);
-          break;
-        }
-        case 'rematch':
-        case 'rematchReq': {
-          if (this.role === 'host') {
-            this.initSent = false;
-            this.sendInitOnce(this.conn, {
-              mode: Game.mode, aiTier: Game.aiTier,
-              hostSide: Game.mode === '2v2' ? 'w' : opp(Game.localSideA),
-              chess960Rank: Game.mode === 'chess960' ? Engine.generate960Rank() : null
-            });
-          } else {
-            this.send({ type: 'rematchReq' });
-            UI.toast('Rematch requested — waiting for host…');
-          }
-          break;
-        }
-      }
-    });
-
-    conn.on('close', () => {
-      UI.toast('Opponent / partner disconnected.');
-      UI.updateNetPill();
-    });
-
-    conn.on('error', err => {
-      UI.toast(`Connection error: ${err?.message || 'lost link'}`);
-    });
-
-    if (conn.open && this.role === 'host') {
-      this.sendInitOnce(conn, pendingOpts);
     }
-  },
-
-  send(payload) {
-    if (!this.conn || !this.conn.open) return false;
-    try { this.conn.send({ ...payload, sessionId: payload.sessionId || this.sessionId, seq: ++this.seq }); return true; }
-    catch (_) { return false; }
-  },
-
-  copyCode() {
-    if (!this.roomCode) return;
-    navigator.clipboard?.writeText(this.roomCode).then(() => UI.toast(`Copied code: ${this.roomCode}`)).catch(() => UI.toast(this.roomCode));
-  },
-
-  copyLink() {
-    if (!this.roomCode) return;
-    const url = new URL(window.location.href);
-    url.searchParams.set('room', this.roomCode);
-    navigator.clipboard?.writeText(url.toString()).then(() => UI.toast('Invite link copied!')).catch(() => UI.toast(url.toString()));
+    return false;
   }
-};
 
-const Game = {
-  mode: 'standard', sessionType: 'ai', role2v2: 'both', aiTier: 2, localSideA: 'w',
-  boards: [], undoStack: [], flipped: [false, true], selected: [null, null],
-  legalCache: [[], []], aiTimers: [null, null],
-  fogVeilPending: false, blindfoldPeek: false, pendingPromo: null,
+  function cloneBoard(b) {
+    return b.map(row => row.map(cell => cell ? { ...cell } : null));
+  }
 
-  clearTimers() {
-    for (let i = 0; i < 2; i++) { if (this.aiTimers[i]) { clearTimeout(this.aiTimers[i]); this.aiTimers[i] = null; } }
-  },
-
-  launch({ mode, sessionType, aiTier = 2, humanSide = 'w', role2v2 = 'both', chess960Rank = null }) {
-    this.clearTimers();
-    this.mode = mode; this.sessionType = sessionType; this.aiTier = Number(aiTier);
-    this.role2v2 = mode === '2v2' ? (sessionType === 'p2p' ? 'p2p' : role2v2) : 'both';
-    this.localSideA = humanSide; this.selected = [null, null]; this.undoStack = [];
-    this.fogVeilPending = false; this.blindfoldPeek = false; this.pendingPromo = null;
-
-    const opts = chess960Rank ? { chess960Rank } : {};
-    if (mode === '2v2') {
-      this.boards = [Engine.createState('2v2', opts), Engine.createState('2v2', opts)];
-      this.flipped = [false, true];
-      this.legalCache = [Engine.getLegalMoves(this.boards[0]), Engine.getLegalMoves(this.boards[1])];
-    } else {
-      this.boards = [Engine.createState(mode, opts)];
-      this.flipped = [sessionType === 'local' ? false : (humanSide === 'b')];
-      this.legalCache = [Engine.getLegalMoves(this.boards[0])];
-    }
-
-    UI.showGameScreen();
-    UI.renderGame();
-    this.scheduleAIIfNeeded();
-  },
-
-  canHumanControl(boardIdx, color) {
-    const s = this.boards[boardIdx];
-    if (!s || s.gameOver || s.turn !== color) return false;
-    if (this.mode === '2v2') {
-      if (this.sessionType === 'p2p') {
-        if (Net.role === 'host') return boardIdx === 0 && color === 'w';
-        if (Net.role === 'guest') return boardIdx === 1 && color === 'b';
-        return false;
-      }
-      if (this.sessionType === 'ai') {
-        if (this.role2v2 === 'partner-ai') return boardIdx === 0 && color === 'w';
-        return (boardIdx === 0 && color === 'w') || (boardIdx === 1 && color === 'b');
-      }
-      return true;
-    }
-    if (this.sessionType === 'local') return true;
-    return color === this.localSideA;
-  },
-
-  isAITurn(boardIdx) {
-    const s = this.boards[boardIdx];
-    if (!s || s.gameOver) return false;
-    if (this.mode === '2v2') {
-      if (this.sessionType === 'local') return false;
-      if (this.sessionType === 'p2p') {
-        if (Net.role !== 'host') return false;
-        return (boardIdx === 0 && s.turn === 'b') || (boardIdx === 1 && s.turn === 'w');
-      }
-      if (this.role2v2 === 'partner-ai' && boardIdx === 1 && s.turn === 'b') return true;
-      return (boardIdx === 0 && s.turn === 'b') || (boardIdx === 1 && s.turn === 'w');
-    }
-    return this.sessionType === 'ai' && s.turn !== this.localSideA;
-  },
-
-  commitMove(boardIdx, m, fromRemote = false) {
-    const s = this.boards[boardIdx];
-    if (!s || s.gameOver) return;
-    if (!fromRemote && this.sessionType !== 'p2p') {
-      this.undoStack.push(this.boards.map(b => Engine.clone(b)));
-      if (this.undoStack.length > 60) this.undoStack.shift();
-    }
-
-    const partnerIdx = this.mode === '2v2' ? (1 - boardIdx) : -1;
-    const partnerState = partnerIdx >= 0 ? this.boards[partnerIdx] : null;
-    const res = Engine.applyFullMove(s, m, partnerState);
-    this.boards[boardIdx] = res.next;
-
-    if (this.mode === '2v2' && res.next.gameOver && partnerState) {
-      const teamWin = (boardIdx === 0 && res.next.winner === 'w') || (boardIdx === 1 && res.next.winner === 'b');
-      const teamDraw = res.next.winner === 'draw';
-      partnerState.gameOver = true; partnerState.winner = res.next.winner;
-      const msg = teamDraw ? 'Match drawn on partner board.'
-        : teamWin ? `Team 1 wins via Board ${boardIdx === 0 ? 'A' : 'B'}! (${res.next.reason})`
-        : `AI Team wins via Board ${boardIdx === 0 ? 'A' : 'B'}! (${res.next.reason})`;
-      partnerState.reason = msg; res.next.reason = msg;
-    }
-
-    this.selected[boardIdx] = null;
-    this.legalCache[boardIdx] = Engine.getLegalMoves(this.boards[boardIdx]);
-    if (partnerIdx >= 0) this.legalCache[partnerIdx] = Engine.getLegalMoves(this.boards[partnerIdx]);
-
-    if (res.next.gameOver) SFX.play(res.next.winner === 'draw' ? 'check' : 'win');
-    else if (res.explodedSquares.length > 0) SFX.play('explode');
-    else if (res.isDuck) SFX.play('duck');
-    else if (res.isCheck) SFX.play('check');
-    else if (res.isCastle) SFX.play('castle');
-    else if (res.isDrop) SFX.play('drop');
-    else if (m.promo) SFX.play('promote');
-    else if (res.captured) SFX.play('capture');
-    else SFX.play('move');
-
-    if (!fromRemote && this.sessionType === 'p2p') {
-      Net.send({ type: 'move', boardIdx, move: m });
-    }
-    if (this.mode === 'fog' && this.sessionType === 'local' && !res.next.gameOver) this.fogVeilPending = true;
-
-    UI.renderGame(res.explodedSquares, boardIdx);
-    if (res.next.gameOver) {
-      this.clearTimers();
-      setTimeout(() => UI.showGameOver(res.next, boardIdx), 350);
-    } else {
-      this.scheduleAIIfNeeded();
-    }
-  },
-
-  receiveRemoteMove(boardIdx, m) {
-    if (!this.boards[boardIdx] || this.boards[boardIdx].gameOver) return;
-    this.commitMove(boardIdx, m, true);
-  },
-
-  scheduleAIIfNeeded() {
-    for (let i = 0; i < this.boards.length; i++) {
-      if (this.isAITurn(i) && !this.aiTimers[i]) {
-        const delay = this.mode === '2v2' ? (500 + Math.floor(Math.random() * 450)) : 320;
-        this.aiTimers[i] = setTimeout(() => {
-          this.aiTimers[i] = null;
-          if (!this.isAITurn(i) || this.boards[i].gameOver) return;
-          const m = AI.chooseMove(this.boards[i], this.aiTier);
-          if (m) this.commitMove(i, m, false);
-        }, delay);
+  function getLegalMoves(color) {
+    const all = [];
+    for (let r = 0; r < 14; r++) {
+      for (let c = 0; c < 14; c++) {
+        const p = board[r][c];
+        if (!p || p.c !== color) continue;
+        for (const m of getPseudoMoves(board, r, c)) {
+          const nb = cloneBoard(board);
+          nb[m.tr][m.tc] = nb[m.fr][m.fc];
+          nb[m.fr][m.fc] = null;
+          if (!isInCheck(nb, color)) all.push(m);
+        }
       }
     }
-  },
+    return all;
+  }
 
-  handleSquareClick(boardIdx, r, c) {
-    const s = this.boards[boardIdx];
-    if (!s || s.gameOver || this.fogVeilPending) return;
-    if (!this.canHumanControl(boardIdx, s.turn)) return;
-    const moves = this.legalCache[boardIdx];
+  function applyMove(m, fromNetwork = false) {
+    const p = board[m.fr][m.fc];
+    const target = board[m.tr][m.tc];
+    board[m.tr][m.tc] = { ...p, m: true };
+    board[m.fr][m.fc] = null;
 
-    if (s.mode === 'duck' && s.duckPhase) {
-      const dm = moves.find(m => m.kind === 'duck' && m.to[0] === r && m.to[1] === c);
-      if (dm) this.commitMove(boardIdx, dm);
-      else { SFX.play('error'); UI.toast('Place the Duck on a different empty square.'); }
+    // Auto-promote to Queen on 8th rank
+    if (p.t === 'P' && pawnDir(p.c).promo(m.tr, m.tc)) {
+      board[m.tr][m.tc].t = 'Q';
+    }
+
+    lastMove = m;
+    selected = null;
+    legalMoves = [];
+
+    const note = `${p.c[0].toUpperCase()}: ${p.t}${target ? 'x' : ''}${String.fromCharCode(97+m.tc)}${14-m.tr}`;
+    const logEl = document.getElementById('moveLog');
+    const div = document.createElement('div');
+    div.textContent = note;
+    logEl.prepend(div);
+
+    if (target && target.t === 'K') {
+      eliminated[target.c] = true;
+    }
+
+    if (!fromNetwork && conn && conn.open) {
+      conn.send({ type: 'move', move: m });
+    }
+
+    advanceTurn(target ? 'capture' : 'move');
+  }
+
+  function advanceTurn(soundType) {
+    // Check team victory
+    const ygAlive = !eliminated.yellow || !eliminated.green;
+    const brAlive = !eliminated.blue || !eliminated.red;
+    if (!ygAlive) {
+      gameOver = true;
+      updateStatus('🏆 Team Blue + Red (AIs) Win!');
+      render(); return;
+    }
+    if (!brAlive) {
+      gameOver = true;
+      updateStatus('🏆 Team Yellow + Green (Friends) Win!');
+      render(); return;
+    }
+
+    for (let i = 0; i < 4; i++) {
+      turnIdx = (turnIdx + 1) % 4;
+      const col = ORDER[turnIdx];
+      if (eliminated[col]) continue;
+      const ms = getLegalMoves(col);
+      if (ms.length === 0) {
+        if (isInCheck(board, col)) {
+          eliminated[col] = true;
+          continue;
+        }
+      }
+      break;
+    }
+
+    const cur = ORDER[turnIdx];
+    const inChk = isInCheck(board, cur);
+    playSfx(inChk ? 'check' : soundType);
+    render();
+
+    const ctrl = getControllers();
+    if (!gameOver && ctrl[cur] === 'ai') {
+      setTimeout(doAiMove, 320);
+    }
+  }
+
+  function doAiMove() {
+    if (gameOver) return;
+    const color = ORDER[turnIdx];
+    const ms = getLegalMoves(color);
+    if (ms.length === 0) {
+      eliminated[color] = true;
+      advanceTurn('move');
       return;
     }
-
-    const sel = this.selected[boardIdx];
-    if (sel && sel.dropPiece) {
-      const dm = moves.find(m => m.kind === 'drop' && m.piece === sel.dropPiece && m.to[0] === r && m.to[1] === c);
-      if (dm) { this.commitMove(boardIdx, dm); return; }
-      this.selected[boardIdx] = null;
-    }
-
-    if (sel && sel.r !== undefined && !(r === sel.r && c === sel.c)) {
-      const matching = moves.filter(m =>
-        m.kind === 'move' && m.from[0] === sel.r && m.from[1] === sel.c &&
-        ((m.to[0] === r && m.to[1] === c) || (m.castle && m.rookFile === c && r === sel.r))
-      );
-      if (matching.length === 1) { this.commitMove(boardIdx, matching[0]); return; }
-      if (matching.length > 1) { this.pendingPromo = { boardIdx, matching }; UI.openPromoModal(s.turn, matching); return; }
-    }
-
-    const p = s.board[r][c];
-    this.selected[boardIdx] = (p && p.c === s.turn) ? { r, c } : null;
-    UI.renderGame();
-  },
-
-  handleReserveClick(boardIdx, color, pieceType) {
-    const s = this.boards[boardIdx];
-    if (!s || s.gameOver || s.turn !== color || !this.canHumanControl(boardIdx, color)) return;
-    if (!s.reserve[color][pieceType]) return;
-    const sel = this.selected[boardIdx];
-    this.selected[boardIdx] = (sel && sel.dropPiece === pieceType) ? null : { dropPiece: pieceType };
-    UI.renderGame();
-  },
-
-  undo() {
-    if (this.sessionType === 'p2p') { UI.toast('Undo is disabled in Online P2P games.'); return; }
-    if (this.undoStack.length === 0) return;
-    this.clearTimers();
-    let snap = this.undoStack.pop();
-    if (this.sessionType === 'ai' && this.mode !== '2v2' && this.undoStack.length > 0 && snap[0].turn !== this.localSideA) {
-      snap = this.undoStack.pop();
-    }
-    this.boards = snap; this.selected = [null, null];
-    this.legalCache = this.boards.map(b => Engine.getLegalMoves(b));
-    this.fogVeilPending = false;
-    UI.renderGame();
-  },
-
-  resign() {
-    if (this.boards.length === 0 || this.boards[0].gameOver) return;
-    this.clearTimers();
-    let resignSide = this.sessionType === 'local' ? this.boards[0].turn : this.localSideA;
-    let boardIdx = 0;
-    if (this.mode === '2v2' && this.sessionType === 'p2p' && Net.role === 'guest') { boardIdx = 1; resignSide = 'b'; }
-    this.applyRemoteResign(resignSide, boardIdx);
-    if (this.sessionType === 'p2p') Net.send({ type: 'resign', side: resignSide, boardIdx });
-  },
-
-  applyRemoteResign(side, boardIdx) {
-    this.clearTimers();
-    const winner = opp(side);
-    const reason = this.mode === '2v2'
-      ? `Board ${boardIdx === 0 ? 'A' : 'B'} (${side === 'w' ? 'White' : 'Black'}) resigned.`
-      : `${side === 'w' ? 'White' : 'Black'} resigned.`;
-    for (const b of this.boards) { b.gameOver = true; b.winner = winner; b.reason = reason; }
-    SFX.play('lose');
-    UI.renderGame();
-    UI.showGameOver(this.boards[0], boardIdx);
-  },
-
-  requestRematch() {
-    if (this.sessionType === 'p2p') {
-      if (Net.role === 'host') {
-        Net.initSent = false;
-        Net.sendInitOnce(Net.conn, {
-          mode: this.mode, aiTier: this.aiTier,
-          hostSide: this.mode === '2v2' ? 'w' : opp(this.localSideA),
-          chess960Rank: this.mode === 'chess960' ? Engine.generate960Rank() : null
-        });
-      } else {
-        Net.send({ type: 'rematchReq' });
-        UI.toast('Rematch request sent to host.');
-      }
-      return;
-    }
-    this.launch({ mode: this.mode, sessionType: this.sessionType, aiTier: this.aiTier, humanSide: this.localSideA, role2v2: this.role2v2 });
-  }
-};
-
-const UI = {
-  currentFilter: 'all', modalMode: 'standard', toastTimer: null,
-
-  init() {
-    this.renderFilters();
-    this.renderHub();
-    const room = new URLSearchParams(window.location.search).get('room');
-    if (room) this.openJoinModal(room.toUpperCase());
-  },
-
-  toast(msg) {
-    const el = document.getElementById('toast');
-    el.textContent = msg; el.classList.add('show');
-    if (this.toastTimer) clearTimeout(this.toastTimer);
-    this.toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
-  },
-
-  updateNetPill() {
-    const pill = document.getElementById('net-pill');
-    if (!Net.active) { pill.classList.add('hidden'); return; }
-    pill.classList.remove('hidden');
-    pill.textContent = Net.conn && Net.conn.open ? `P2P • ${Net.roomCode}` : 'P2P Waiting…';
-  },
-
-  renderFilters() {
-    const cats = [['all','All (13)'],['team','2v2 Co-op'],['classic','Classic'],['tactical','Tactical'],['chaotic','Chaotic']];
-    document.getElementById('filter-bar').innerHTML = cats.map(([k, lbl]) =>
-      `<button class="chip ${this.currentFilter===k?'active':''}" onclick="UI.setFilter('${k}')">${lbl}</button>`
-    ).join('');
-  },
-
-  setFilter(cat) { this.currentFilter = cat; this.renderFilters(); this.renderHub(); },
-
-  renderHub() {
-    const list = this.currentFilter === 'all' ? VARIANTS : VARIANTS.filter(v => v.cat === this.currentFilter);
-    document.getElementById('variant-grid').innerHTML = list.map(v => `
-      <article class="variant-card ${v.featured?'featured':''}" onclick="UI.openRules('${v.id}')">
-        <div class="vc-head"><div class="vc-icon">${v.icon}</div><span class="pill ${v.badgeCls}">${v.badge}</span></div>
-        <h3 class="vc-title">${v.name}</h3>
-        <p class="vc-desc">${v.desc}</p>
-        <div class="vc-foot"><span>Local • AI • P2P</span><span>Play →</span></div>
-      </article>
-    `).join('');
-  },
-
-  openRules(modeId) {
-    const v = VARIANT_MAP[modeId];
-    if (!v) return;
-    this.modalMode = modeId;
-    document.getElementById('rm-icon').textContent = v.icon;
-    document.getElementById('rm-title').textContent = v.name;
-    const badge = document.getElementById('rm-badge');
-    badge.textContent = v.badge; badge.className = 'pill ' + (v.badgeCls || '');
-    document.getElementById('rm-body').innerHTML = `<div>${v.desc}</div><ul>${v.rules.map(r => `<li>${r}</li>`).join('')}</ul>`;
-    const is2v2 = modeId === '2v2';
-    document.getElementById('setup-side-wrap').classList.toggle('hidden', is2v2);
-    document.getElementById('setup-2v2-wrap').classList.toggle('hidden', !is2v2);
-    document.getElementById('rules-modal').classList.remove('hidden');
-  },
-
-  closeModal(id) { document.getElementById(id).classList.add('hidden'); },
-
-  openJoinModal(prefill = '') {
-    document.getElementById('p2p-title').textContent = 'Join P2P Room';
-    document.getElementById('p2p-host-view').classList.add('hidden');
-    document.getElementById('p2p-join-view').classList.remove('hidden');
-    document.getElementById('btn-do-join').disabled = false;
-    document.getElementById('p2p-join-input').value = prefill;
-    Net.setStatus('p2p-join-status', '', prefill ? 'Code loaded from link! Tap Connect & Join.' : 'Enter the 6-character code from your host.');
-    document.getElementById('p2p-modal').classList.remove('hidden');
-  },
-
-  cancelP2PModal() {
-    if (Net.waitingForInit || (Net.active && (!Net.conn || !Net.conn.open))) Net.cleanup();
-    this.closeModal('p2p-modal');
-  },
-
-  startFromModal(sessionType) {
-    const mode = this.modalMode;
-    const aiTier = Number(document.getElementById('setup-ai').value);
-    const sideSel = document.getElementById('setup-side').value;
-    const humanSide = mode === '2v2' ? 'w' : (sideSel === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : sideSel);
-    const role2v2 = document.getElementById('setup-2v2-role').value;
-    this.closeModal('rules-modal');
-    Net.cleanup();
-    Game.launch({ mode, sessionType, aiTier, humanSide, role2v2 });
-  },
-
-  hostFromModal() {
-    const mode = this.modalMode;
-    const aiTier = Number(document.getElementById('setup-ai').value);
-    const sideSel = document.getElementById('setup-side').value;
-    this.closeModal('rules-modal');
-    Net.hostRoom(mode, aiTier, sideSel);
-  },
-
-  goHub() {
-    Game.clearTimers();
-    if (Net.active) Net.cleanup();
-    document.getElementById('game-screen').classList.add('hidden');
-    document.getElementById('hub-screen').classList.remove('hidden');
-    document.getElementById('btn-hub').classList.add('hidden');
-  },
-
-  showGameScreen() {
-    document.getElementById('hub-screen').classList.add('hidden');
-    document.getElementById('game-screen').classList.remove('hidden');
-    document.getElementById('btn-hub').classList.remove('hidden');
-    const v = VARIANT_MAP[Game.mode];
-    document.getElementById('game-variant-icon').textContent = v.icon;
-    document.getElementById('game-variant-title').textContent = v.name;
-    document.getElementById('side-rules-text').textContent = v.rules.join(' ');
-    document.getElementById('btn-peek').classList.toggle('hidden', Game.mode !== 'blindfold');
-    document.getElementById('btn-undo').classList.toggle('hidden', Game.sessionType === 'p2p');
-    document.getElementById('game-mode-badge').textContent = Game.sessionType === 'p2p' ? `P2P (${Net.roomCode})`
-      : Game.sessionType === 'local' ? 'Local Pass & Play' : `vs ${AI_NAMES[Game.aiTier]} AI`;
-    document.getElementById('game-layout').classList.toggle('mode-2v2', Game.mode === '2v2');
-    document.getElementById('side-panel-1v1').classList.toggle('hidden', Game.mode === '2v2');
-    document.getElementById('history-2v2').classList.toggle('hidden', Game.mode !== '2v2');
-  },
-
-  flipBoards() { Game.flipped = Game.flipped.map(f => !f); this.renderGame(); },
-
-  peekBlindfold() {
-    Game.blindfoldPeek = true; this.renderGame();
-    setTimeout(() => { Game.blindfoldPeek = false; this.renderGame(); }, 1500);
-  },
-
-  openPromoModal(color, matchingMoves) {
-    document.getElementById('promo-grid').innerHTML = matchingMoves.map((m, idx) =>
-      `<button class="promo-btn" onclick="UI.pickPromo(${idx})">${pieceSVG(m.promo, color)}</button>`
-    ).join('');
-    document.getElementById('promo-modal').classList.remove('hidden');
-  },
-
-  pickPromo(idx) {
-    this.closeModal('promo-modal');
-    if (!Game.pendingPromo) return;
-    const { boardIdx, matching } = Game.pendingPromo;
-    Game.pendingPromo = null;
-    if (matching[idx]) Game.commitMove(boardIdx, matching[idx]);
-  },
-
-  showGameOver(s, boardIdx) {
-    document.getElementById('go-icon').textContent = s.winner === 'draw' ? '🤝' : '🏆';
-    document.getElementById('go-title').textContent = s.winner === 'draw' ? 'Draw!'
-      : Game.mode === '2v2' ? ((boardIdx === 0 && s.winner === 'w') || (boardIdx === 1 && s.winner === 'b') ? 'Team 1 Wins!' : 'AI Team Wins!')
-      : `${s.winner === 'w' ? 'White' : 'Black'} Wins!`;
-    document.getElementById('go-reason').textContent = s.reason || 'Match finished.';
-    document.getElementById('gameover-modal').classList.remove('hidden');
-  },
-
-  renderReserveHTML(boardIdx, color, s) {
-    if (s.mode !== 'crazyhouse' && s.mode !== '2v2') return '';
-    const res = s.reserve[color], sel = Game.selected[boardIdx];
-    const label = s.mode === '2v2' ? 'Partner Feed:' : 'Pocket:';
-    const items = ['q','r','b','n','p'].filter(t => res[t] > 0).map(t => {
-      const active = sel && sel.dropPiece === t && s.turn === color;
-      const dis = !Game.canHumanControl(boardIdx, color);
-      return `<button class="reserve-btn ${active?'selected':''}" ${dis?'disabled':''} onclick="Game.handleReserveClick(${boardIdx},'${color}','${t}')">${pieceSVG(t, color)}<span class="reserve-count">${res[t]}</span></button>`;
-    }).join('');
-    return `<div class="reserve-tray"><span class="reserve-label">${label}</span>${items || '<span style="font-size:0.74rem;color:var(--muted);">Empty</span>'}</div>`;
-  },
-
-  renderMoveList(elId, history) {
-    const el = document.getElementById(elId);
-    if (!el) return;
-    if (history.length === 0) { el.innerHTML = '<div style="color:var(--muted);padding:4px;">No moves yet</div>'; return; }
-    let html = '';
-    for (let i = 0; i < history.length; i += 2) {
-      html += `<div class="move-row"><span class="move-num">${(i/2)+1}.</span><span>${history[i]}</span><span>${history[i+1]||''}</span></div>`;
-    }
-    el.innerHTML = html; el.scrollTop = el.scrollHeight;
-  },
-
-  renderGame(exploded = [], explodedBoard = -1) {
-    const area = document.getElementById('boards-area');
-    const s0 = Game.boards[0];
-    if (!s0) return;
-
-    const turnText = document.getElementById('game-turn-text');
-    if (s0.gameOver) turnText.textContent = s0.reason;
-    else if (Game.mode === '2v2') turnText.textContent = `A: ${s0.turn==='w'?'White':'Black'} • B: ${Game.boards[1].turn==='w'?'White':'Black'}`;
-    else turnText.textContent = s0.duckPhase ? `${s0.turn==='w'?'White':'Black'} — place the Duck!` : `${s0.turn==='w'?'White':'Black'} to move`;
-    document.getElementById('duck-banner').classList.toggle('hidden', !(Game.mode === 'duck' && s0.duckPhase && !s0.gameOver));
-
-    area.innerHTML = Game.boards.map((s, bi) => {
-      const flipped = Game.flipped[bi];
-      const topColor = flipped ? 'w' : 'b', botColor = flipped ? 'b' : 'w';
-      const sel = Game.selected[bi], legal = Game.legalCache[bi] || [];
-      const inCheckK = Engine.isInCheck(s, s.turn) ? Engine.findKing(s.board, s.turn) : null;
-      const viewerColor = Game.sessionType === 'local' ? s.turn : (Game.mode === '2v2' ? (bi===0?'w':'b') : Game.localSideA);
-      const fogVis = s.mode === 'fog' ? Engine.getFogVisible(s, viewerColor) : null;
-      const expSet = new Set(explodedBoard === bi ? exploded.map(([r,c]) => r+','+c) : []);
-
-      const moveHints = new Set(), capHints = new Set(), dropHints = new Set();
-      if (s.mode === 'duck' && s.duckPhase) {
-        legal.forEach(m => { if (m.kind === 'duck') dropHints.add(m.to[0]+','+m.to[1]); });
-      } else if (sel && sel.dropPiece) {
-        legal.forEach(m => { if (m.kind === 'drop' && m.piece === sel.dropPiece) dropHints.add(m.to[0]+','+m.to[1]); });
-      } else if (sel && sel.r !== undefined) {
-        legal.forEach(m => {
-          if (m.kind === 'move' && m.from[0] === sel.r && m.from[1] === sel.c) {
-            const key = m.to[0]+','+m.to[1];
-            if (m.ep || (s.board[m.to[0]][m.to[1]] && s.board[m.to[0]][m.to[1]].c !== s.turn)) capHints.add(key);
-            else moveHints.add(key);
-            if (m.castle) moveHints.add(sel.r+','+m.rookFile);
-          }
-        });
-      }
-
-      const nameFor = color => {
-        if (Game.mode === '2v2') {
-          if (bi === 0) return color === 'w' ? (Net.role==='guest'?'Host (White)':'You (White)') : `${AI_NAMES[Game.aiTier]} AI (Black)`;
-          return color === 'b' ? (Game.role2v2==='partner-ai' ? `${AI_NAMES[Game.aiTier]} Partner (Black)` : (Net.role==='host'?'Friend (Black)':'You (Black)')) : `${AI_NAMES[Game.aiTier]} AI (White)`;
+    const level = parseInt(document.getElementById('aiLevel').value, 10);
+    let best = ms[0];
+    if (level === 1) {
+      best = ms[Math.floor(Math.random() * ms.length)];
+    } else {
+      let bestScore = -9999;
+      for (const m of ms) {
+        let score = 0;
+        const target = board[m.tr][m.tc];
+        if (target) score += PIECE_VAL[target.t] * 10;
+        // Center control bonus
+        const dist = Math.abs(m.tr - 6.5) + Math.abs(m.tc - 6.5);
+        score += (13 - dist) * 0.3;
+        // Noise scaled down by AI tier
+        score += Math.random() * (6 - level) * 1.6;
+        if (level >= 4) {
+          const nb = cloneBoard(board);
+          nb[m.tr][m.tc] = nb[m.fr][m.fc];
+          nb[m.fr][m.fc] = null;
+          // Penalize leaving queen/rook hanging
+          if (board[m.fr][m.fc].t !== 'P') score += 0.2;
         }
-        if (Game.sessionType === 'local') return color === 'w' ? 'White' : 'Black';
-        if (Game.sessionType === 'ai') return color === Game.localSideA ? `You (${color==='w'?'W':'B'})` : `${AI_NAMES[Game.aiTier]} AI (${color==='w'?'W':'B'})`;
-        return color === Game.localSideA ? `You (${color==='w'?'W':'B'})` : `Opponent (${color==='w'?'W':'B'})`;
-      };
+        if (score > bestScore) { bestScore = score; best = m; }
+      }
+    }
+    applyMove(best);
+  }
 
-      const checkBadge = color => s.mode === 'threecheck' ? `<span class="check-badge">${s.checksGiven[color]}/3 ✓</span>` : '';
-      const boardTitle = Game.mode === '2v2' ? `<div class="board-header"><span>Board ${bi===0?'A (Team White)':'B (Team Black)'}</span><span style="color:var(--muted);">${s.turn==='w'?'White':'Black'} to move</span></div>` : '';
+  function updateStatus(msg) {
+    document.getElementById('statusBox').textContent = msg;
+  }
 
-      let squaresHTML = '';
-      for (let vr = 0; vr < 8; vr++) for (let vc = 0; vc < 8; vc++) {
-        const r = flipped ? 7 - vr : vr, c = flipped ? 7 - vc : vc, key = r+','+c;
+  function fmtTime(s) {
+    if (s <= 0 && parseInt(document.getElementById('timeSelect').value, 10) === 0) return '∞';
+    const m = Math.floor(Math.max(0, s) / 60);
+    const sec = Math.max(0, s) % 60;
+    return `${m}:${sec.toString().padStart(2, '0')}`;
+  }
+
+  function render() {
+    const grid = document.getElementById('grid');
+    grid.innerHTML = '';
+    const cur = ORDER[turnIdx];
+
+    ORDER.forEach(col => {
+      const card = document.getElementById(`card-${col}`);
+      card.classList.toggle('active', col === cur && !gameOver);
+      card.classList.toggle('eliminated', eliminated[col]);
+      document.getElementById(`clock-${col}`).textContent = fmtTime(clocks[col]);
+    });
+
+    if (!gameOver) {
+      const teamLabel = TEAM[cur] === 'YG' ? 'Friends Team' : 'AI Team';
+      const chk = isInCheck(board, cur) ? ' — CHECK!' : '';
+      updateStatus(`${cur.toUpperCase()}'s turn (${teamLabel})${chk}`);
+    }
+
+    const kingPos = isInCheck(board, cur) ? findKing(board, cur) : null;
+
+    for (let r = 0; r < 14; r++) {
+      for (let c = 0; c < 14; c++) {
+        const div = document.createElement('div');
+        div.className = 'sq';
+        if (!isValidSq(r, c)) {
+          div.classList.add('void');
+          grid.appendChild(div);
+          continue;
+        }
         const isLight = (r + c) % 2 === 0;
-        const isKoth = s.mode === 'koth' && r >= 3 && r <= 4 && c >= 3 && c <= 4;
-        const isLast = s.lastMove && ((s.lastMove.from[0]===r && s.lastMove.from[1]===c) || (s.lastMove.to[0]===r && s.lastMove.to[1]===c));
-        const isSel = sel && sel.r === r && sel.c === c;
-        const isChk = inCheckK && inCheckK.r === r && inCheckK.c === c;
-        const isFog = fogVis && !fogVis[r][c];
-        const classes = ['sq', isLight?'light':'dark'];
-        if (isKoth) classes.push('koth');
-        if (isLast && !isFog) classes.push('last');
-        if (isSel) classes.push('selected');
-        if (isChk && !isFog) classes.push('in-check');
-        if (isFog) classes.push('fog');
-        if (expSet.has(key)) classes.push('explode');
+        div.classList.add(isLight ? 'light' : 'dark');
 
-        const p = s.board[r][c];
-        const coordR = vc === 0 ? `<span class="coord-rank">${8 - r}</span>` : '';
-        const coordF = vr === 7 ? `<span class="coord-file">${FILES[c]}</span>` : '';
-        const pieceHTML = (!isFog && p) ? `<div class="piece-wrap">${pieceSVG(p.t, p.c)}</div>` : '';
-        let hintHTML = '';
-        if (dropHints.has(key)) hintHTML = '<div class="hint-drop"></div>';
-        else if (capHints.has(key)) hintHTML = '<div class="hint-ring"></div>';
-        else if (moveHints.has(key)) hintHTML = '<div class="hint-dot"></div>';
+        // Outer dark grey border tracing the 12-sided plus shape
+        if (!isValidSq(r - 1, c)) div.classList.add('bt');
+        if (!isValidSq(r + 1, c)) div.classList.add('bb');
+        if (!isValidSq(r, c - 1)) div.classList.add('bl');
+        if (!isValidSq(r, c + 1)) div.classList.add('br');
 
-        squaresHTML += `<div class="${classes.join(' ')}" onclick="Game.handleSquareClick(${bi},${r},${c})">${coordR}${coordF}${pieceHTML}${hintHTML}</div>`;
+        if (lastMove && lastMove.fr === r && lastMove.fc === c) div.classList.add('last-from');
+        if (lastMove && lastMove.tr === r && lastMove.tc === c) div.classList.add('last-to');
+        if (selected && selected.r === r && selected.c === c) div.classList.add('selected');
+        if (kingPos && kingPos.r === r && kingPos.c === c) div.classList.add('in-check');
+
+        const p = board[r][c];
+        if (p) {
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          svg.setAttribute('viewBox', '0 0 45 45');
+          svg.classList.add('piece');
+          svg.setAttribute('fill', COLOR_HEX[p.c]);
+          svg.innerHTML = SVG_PATHS[p.t];
+          div.appendChild(svg);
+        }
+
+        const mv = legalMoves.find(m => m.tr === r && m.tc === c);
+        if (mv) {
+          const dot = document.createElement('div');
+          dot.className = p ? 'capture-ring' : 'move-dot';
+          div.appendChild(dot);
+        }
+
+        div.addEventListener('click', () => onSquareClick(r, c));
+        grid.appendChild(div);
       }
-
-      const blindCls = (s.mode === 'blindfold' && !Game.blindfoldPeek && !s.gameOver) ? 'blindfold-hide' : '';
-      const veilHTML = (Game.fogVeilPending && bi === 0)
-        ? `<div class="fog-veil"><div style="font-size:2rem;">🌫️</div><div style="font-weight:800;">Pass device to ${s.turn==='w'?'White':'Black'}</div><button class="btn btn-primary" onclick="Game.fogVeilPending=false;UI.renderGame()">Reveal My Vision</button></div>` : '';
-
-      return `<div class="board-column">${boardTitle}
-        <div class="player-strip"><div class="player-name"><span class="turn-dot ${s.turn===topColor && !s.gameOver?'active':''}"></span><span>${nameFor(topColor)}</span>${checkBadge(topColor)}</div></div>
-        ${this.renderReserveHTML(bi, topColor, s)}
-        <div class="board-frame ${blindCls}"><div class="board-grid">${squaresHTML}</div>${veilHTML}</div>
-        ${this.renderReserveHTML(bi, botColor, s)}
-        <div class="player-strip"><div class="player-name"><span class="turn-dot ${s.turn===botColor && !s.gameOver?'active':''}"></span><span>${nameFor(botColor)}</span>${checkBadge(botColor)}</div></div>
-      </div>`;
-    }).join('');
-
-    if (Game.mode === '2v2') {
-      this.renderMoveList('move-list-2a', Game.boards[0].history);
-      this.renderMoveList('move-list-2b', Game.boards[1].history);
-    } else {
-      this.renderMoveList('move-list-0', Game.boards[0].history);
     }
   }
-};
 
-window.UI = UI;
-window.Game = Game;
-window.Net = Net;
-window.SFX = SFX;
-window.Engine = Engine;
-window.AI = AI;
+  function onSquareClick(r, c) {
+    if (gameOver) return;
+    const cur = ORDER[turnIdx];
+    const ctrl = getControllers();
+    if (ctrl[cur] !== 'human') return;
+    if (myRole === 'host' && cur !== 'yellow') return;
+    if (myRole === 'guest' && cur !== 'green') return;
 
-UI.init();
+    const mv = legalMoves.find(m => m.tr === r && m.tc === c);
+    if (mv) {
+      applyMove(mv);
+      return;
+    }
+
+    const p = board[r][c];
+    if (p && p.c === cur) {
+      selected = { r, c };
+      legalMoves = getLegalMoves(cur).filter(m => m.fr === r && m.fc === c);
+    } else {
+      selected = null;
+      legalMoves = [];
+    }
+    render();
+  }
+
+  function startNewGame() {
+    initBoard();
+    turnIdx = 0;
+    selected = null;
+    legalMoves = [];
+    lastMove = null;
+    eliminated = { yellow: false, blue: false, green: false, red: false };
+    gameOver = false;
+    document.getElementById('moveLog').innerHTML = '';
+
+    const t = parseInt(document.getElementById('timeSelect').value, 10);
+    clocks = { yellow: t, blue: t, green: t, red: t };
+    if (timerHandle) clearInterval(timerHandle);
+    if (t > 0) {
+      timerHandle = setInterval(() => {
+        if (gameOver) return;
+        const cur = ORDER[turnIdx];
+        clocks[cur] = Math.max(0, clocks[cur] - 1);
+        document.getElementById(`clock-${cur}`).textContent = fmtTime(clocks[cur]);
+        if (clocks[cur] === 0) {
+          eliminated[cur] = true;
+          advanceTurn('move');
+        }
+      }, 1000);
+    }
+    render();
+  }
+
+  // ===== PEERJS P2P =====
+  document.getElementById('hostBtn').addEventListener('click', () => {
+    const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+    peer = new Peer('4pc-' + code);
+    peer.on('open', () => {
+      document.getElementById('p2pStatus').textContent = `Room Code: ${code} (You = Yellow)`;
+    });
+    peer.on('connection', c => {
+      conn = c; myRole = 'host';
+      document.getElementById('p2pStatus').textContent = `Friend connected! (${code})`;
+      conn.on('data', d => { if (d.type === 'move') applyMove(d.move, true); });
+    });
+  });
+
+  document.getElementById('joinBtn').addEventListener('click', () => {
+    const code = document.getElementById('joinCode').value.trim().toUpperCase();
+    if (!code) return;
+    peer = new Peer();
+    peer.on('open', () => {
+      conn = peer.connect('4pc-' + code);
+      conn.on('open', () => {
+        myRole = 'guest';
+        document.getElementById('p2pStatus').textContent = `Joined ${code} (You = Green)`;
+      });
+      conn.on('data', d => { if (d.type === 'move') applyMove(d.move, true); });
+    });
+  });
+
+  document.getElementById('soundBtn').addEventListener('click', e => {
+    sfxEnabled = !sfxEnabled;
+    e.target.textContent = sfxEnabled ? '🔊 SFX' : '🔇 Muted';
+  });
+  document.getElementById('newGameBtn').addEventListener('click', startNewGame);
+  document.getElementById('presetSelect').addEventListener('change', startNewGame);
+  document.getElementById('timeSelect').addEventListener('change', startNewGame);
+
+  startNewGame();
 })();
 </script>
 </body>
